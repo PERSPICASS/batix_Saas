@@ -41,6 +41,12 @@ return [
 
     'amount_paid' => 'Paid',
     'change' => 'Change',
+    'paid_by' => 'Paid by',
+    'payment_methods' => [
+        'cash' => 'Cash', 'card' => 'Card', 'transfer' => 'Bank transfer', 'check' => 'Cheque',
+        'mobile' => 'Mobile money', 'orange_money' => 'Orange Money', 'mtn_momo' => 'MTN MoMo',
+        'moov_money' => 'Moov Money', 'wave' => 'Wave', 'unspecified' => 'Other',
+    ],
     'exchange_of' => 'Exchange of sale :number',
     'exchange_credit' => "Paid by exchange credit",
     'store_credit_used' => 'Paid by customer credit',

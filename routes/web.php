@@ -505,8 +505,11 @@ Route::prefix('{code_user}')
     Route::post('ventes/{sale}/pay-credit', [SaleController::class, 'payCredit'])->name('sales.pay-credit')->middleware('permission:credits,edit');
     Route::patch('ventes/{sale}/reactiver', [SaleController::class, 'restore'])->name('sales.restore')->middleware('permission:sales_restore,view');
     Route::get('ventes/{sale}/pdf', [SaleController::class, 'pdf'])->name('sales.pdf')->middleware('permission:sales,view');
+    // Même droit que la caisse : le vendeur imprime le ticket qu'il vient d'encaisser.
+    Route::get('ventes/{sale}/ticket-caisse', [SaleController::class, 'receipt'])->name('sales.receipt')->middleware('permission:sales,create');
 
     // Sessions de caisse : ouvrir, sortir de l'argent, clôturer ; tickets en attente.
+    Route::get('caisse/rapport-z', [CashRegisterController::class, 'zReport'])->name('cash-registers.z-report')->middleware('permission:cash_register,view');
     Route::get('caisse/sessions', [CashRegisterController::class, 'index'])->name('cash-registers.sessions.index')->middleware('permission:cash_register,view');
     Route::post('caisse/sessions', [CashRegisterController::class, 'open'])->name('cash-registers.sessions.open')->middleware('permission:cash_register,create');
     Route::get('caisse/sessions/{session}', [CashRegisterController::class, 'show'])->name('cash-registers.sessions.show')->middleware('permission:cash_register,view');

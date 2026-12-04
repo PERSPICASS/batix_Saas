@@ -180,6 +180,8 @@ class HandleInertiaRequests extends Middleware
                 // Uniquement présent juste après la création d'un token API — affiché une seule fois,
                 // jamais persisté en clair (Sanctum ne stocke qu'un hash).
                 'plainTextToken' => fn () => $request->session()->get('plainTextToken'),
+                // Juste après un encaissement à la caisse : monnaie à rendre et ticket.
+                'lastSale' => fn () => $request->session()->get('lastSale'),
                 // Juste après l'émission d'un lien d'invitation : affiché une fois pour être
                 // copié ou envoyé par WhatsApp, jamais réaffichable (seule l'empreinte est gardée).
                 'invitationLink' => fn () => $request->session()->get('invitationLink'),
