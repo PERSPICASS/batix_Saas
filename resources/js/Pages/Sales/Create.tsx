@@ -1,8 +1,8 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { showToast } from '@/utils/toast';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Minus, Trash2, CloudOff, RefreshCw, AlertTriangle, Repeat, Search, ScanLine, MapPin, UserRound, X, Banknote } from 'lucide-react';
+import { Plus, Minus, Trash2, CloudOff, RefreshCw, AlertTriangle, Repeat, Search, ScanLine, MapPin, UserRound, X, Banknote, Pause, ListChecks, ArrowUpFromLine, LockKeyhole } from 'lucide-react';
 import Currency, { useShopSettings } from '@/Components/Currency';
 import ProductImage from '@/Components/ProductImage';
 import QuantityInput from '@/Components/QuantityInput';
@@ -17,6 +17,10 @@ import { discountFromInput, documentTotals } from '@/utils/totals';
 import { formatQuantity, roundQuantity } from '@/utils/quantity';
 import { summarizeMethod } from '@/utils/checkout';
 import { findByCode, useBarcodeWedge } from '@/hooks/useBarcodeWedge';
+import {
+    CashOutModal, CloseRegisterModal, HeldSale, HeldSalesModal, OpenRegisterCard, RegisterOption,
+    SessionSale, SessionSalesModal, SessionSummary, timeOf,
+} from '@/Components/Pos/RegisterPanels';
 
 /**
  * Format attendu par la validation `date` de Laravel côté synchronisation.
@@ -101,7 +105,13 @@ interface Props {
     categories?: Category[];
     preorder?: PreorderPrefill | null;
     exchange?: ExchangePreview | null;
+    registers: RegisterOption[];
+    session: SessionSummary | null;
+    heldSales: HeldSale[];
+    sessionSales?: SessionSale[];
 }
+
+type RegisterPanel = 'held' | 'sales' | 'cashOut' | 'close' | null;
 
 interface CartItem {
     product_id: number;
@@ -136,7 +146,7 @@ function stockTone(tile: Tile): 'out' | 'low' | 'ok' {
     return 'ok';
 }
 
-export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange }: Props) {
+export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange, registers = [], session = null, heldSales = [], sessionSales }: Props) {
     const { t, locale } = useLocale();
     const route = useRoute();
     const { formatCurrency, currencySymbol } = useShopSettings();
@@ -401,6 +411,67 @@ export default function SalesCreate({ shops, customers, products, categories = [
         setJustQueued(true);
     };
 
+    // Encaisser exige une session ouverte dans CETTE boutique ; hors ligne, la vente est
+    // rattachée à la session à la synchronisation (par son heure).
+    const [panel, setPanel] = useState<RegisterPanel>(null);
+    const sessionHere = session !== null && session.shop_id === shopId;
+    const canSell = offline || sessionHere;
+
+    const holdSale = () => {
+        if (cart.length === 0) return;
+        router.post(route('cash-registers.hold'), {
+            cash_register_id: session?.register?.id ?? null,
+            customer_id: data.customer_id || null,
+            total: totals.total,
+            cart: {
+                items: cart.map((i) => ({ product_id: i.product_id, product_name: i.product_name, quantity: i.quantity, unit_price: i.unit_price })),
+                discount_input: discountInput || null,
+                discount_mode: discountMode,
+            },
+        }, {
+            preserveScroll: true,
+            preserveState: true,
+            onSuccess: () => {
+                setCart([]);
+                setDiscountInput('');
+                setData('customer_id', '');
+            },
+        });
+    };
+
+    const releaseHeld = (held: HeldSale, onSuccess?: () => void) => {
+        router.delete(route('cash-registers.release', { held: held.id }), { preserveScroll: true, preserveState: true, onSuccess });
+    };
+
+    // Reprendre : le ticket revient tel qu'il était (prix négociés compris) ; l'image et
+    // la TVA viennent du catalogue actuel. Le ticket n'est retiré de l'attente qu'une
+    // fois rechargé ici.
+    const resumeHeld = (held: HeldSale) => {
+        setCart(held.cart.items.map((item) => {
+            const tile = tiles.find((t) => t.id === item.product_id);
+            return {
+                product_id: item.product_id,
+                product_name: item.product_name,
+                image: tile?.image ?? null,
+                unit: tile?.unit,
+                quantity: item.quantity,
+                unit_price: item.unit_price,
+                tax_rate: parseFloat(tile?.tax_rate || '0'),
+                subtotal: item.quantity * item.unit_price,
+            };
+        }));
+        setDiscountInput(held.cart.discount_input ?? '');
+        setDiscountMode(held.cart.discount_mode ?? 'amount');
+        setData('customer_id', held.customer_id ? held.customer_id.toString() : '');
+        setPanel(null);
+        releaseHeld(held);
+    };
+
+    const openSessionSales = () => {
+        setPanel('sales');
+        router.reload({ only: ['sessionSales', 'session'] });
+    };
+
     const serverError = (Object.values(errors) as string[])[0] ?? null;
     const filteredCustomers = customers.filter((c) => matchesSearch(customerSearch, [c.name]));
 
@@ -475,6 +546,51 @@ export default function SalesCreate({ shops, customers, products, categories = [
                     <p className="mt-2 text-sm font-semibold text-amber-200">
                         {t.sales.exchange.credit} : <Currency amount={exchangeCredit} />
                     </p>
+                </div>
+            )}
+
+            {session && !sessionHere && (
+                <div className="mb-4 rounded-xl border border-rose-400/40 bg-rose-400/10 px-4 py-3 text-sm text-rose-200">
+                    {t.cashRegister.otherShop(session.register?.name ?? '')}
+                </div>
+            )}
+
+            {!session && !offline && (
+                <div className="mb-4">
+                    <OpenRegisterCard registers={registers} />
+                </div>
+            )}
+
+            {(sessionHere || heldSales.length > 0) && (
+                <div className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
+                    {sessionHere && session ? (
+                        <p className="flex items-center gap-2 text-sm text-slate-300">
+                            <span className="size-2 rounded-full bg-emerald-400" />
+                            {t.cashRegister.sessionLine(session.opened_by_name ?? '', timeOf(session.opened_at), session.register?.name ?? '')}
+                        </p>
+                    ) : <span />}
+                    <div className="flex flex-wrap gap-2">
+                        <button type="button" onClick={() => setPanel('held')} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-200 hover:bg-white/10">
+                            <Pause className="size-4" />
+                            {t.cashRegister.held(heldSales.length)}
+                        </button>
+                        {sessionHere && (
+                            <>
+                                <button type="button" onClick={openSessionSales} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-200 hover:bg-white/10">
+                                    <ListChecks className="size-4" />
+                                    {t.cashRegister.sessionSales}
+                                </button>
+                                <button type="button" onClick={() => setPanel('cashOut')} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-200 hover:bg-white/10">
+                                    <ArrowUpFromLine className="size-4" />
+                                    {t.cashRegister.cashOut}
+                                </button>
+                                <button type="button" onClick={() => setPanel('close')} className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300/50 px-3 py-2 text-sm font-medium text-amber-300 hover:bg-amber-300/10">
+                                    <LockKeyhole className="size-4" />
+                                    {t.cashRegister.close}
+                                </button>
+                            </>
+                        )}
+                    </div>
                 </div>
             )}
 
@@ -770,15 +886,30 @@ export default function SalesCreate({ shops, customers, products, categories = [
                             <span className="text-base font-semibold text-white">{t.sales.pos.totalToPay}</span>
                             <span className="text-3xl font-extrabold text-white"><Currency amount={totals.total} /></span>
                         </div>
-                        <button
-                            type="button"
-                            onClick={openCheckout}
-                            disabled={cart.length === 0}
-                            className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 py-4 text-lg font-bold text-slate-950 hover:bg-amber-200 disabled:opacity-40"
-                        >
-                            <Banknote className="size-5" />
-                            {t.sales.pos.checkout(formatCurrency(Math.max(0, totals.total - exchangeCredit)))}
-                        </button>
+                        {offline && !sessionHere && <p className="text-xs text-slate-400">{t.cashRegister.offlineAllowed}</p>}
+                        <div className="flex gap-2">
+                            {!exchange && !preorder && (
+                                <button
+                                    type="button"
+                                    onClick={holdSale}
+                                    disabled={cart.length === 0 || offline}
+                                    title={t.cashRegister.hold}
+                                    aria-label={t.cashRegister.hold}
+                                    className="flex shrink-0 items-center justify-center rounded-xl border border-white/15 px-4 text-slate-200 hover:bg-white/10 disabled:opacity-40"
+                                >
+                                    <Pause className="size-5" />
+                                </button>
+                            )}
+                            <button
+                                type="button"
+                                onClick={openCheckout}
+                                disabled={cart.length === 0 || !canSell}
+                                className="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-300 py-4 text-lg font-bold text-slate-950 hover:bg-amber-200 disabled:opacity-40"
+                            >
+                                {canSell ? <Banknote className="size-5" /> : <LockKeyhole className="size-5" />}
+                                {canSell ? t.sales.pos.checkout(formatCurrency(Math.max(0, totals.total - exchangeCredit))) : t.cashRegister.mustOpen}
+                            </button>
+                        </div>
                     </div>
                 </aside>
             </div>
@@ -797,6 +928,22 @@ export default function SalesCreate({ shops, customers, products, categories = [
                 serverError={serverError}
                 onValidate={onValidate}
             />
+
+            <HeldSalesModal
+                show={panel === 'held'}
+                onClose={() => setPanel(null)}
+                heldSales={heldSales}
+                ticketInProgress={cart.length > 0}
+                onResume={resumeHeld}
+                onDiscard={(held) => releaseHeld(held)}
+            />
+            {session && sessionHere && (
+                <>
+                    <SessionSalesModal show={panel === 'sales'} onClose={() => setPanel(null)} sales={sessionSales} session={session} />
+                    <CashOutModal show={panel === 'cashOut'} onClose={() => setPanel(null)} session={session} />
+                    <CloseRegisterModal show={panel === 'close'} onClose={() => setPanel(null)} session={session} />
+                </>
+            )}
         </AuthenticatedLayout>
     );
 }

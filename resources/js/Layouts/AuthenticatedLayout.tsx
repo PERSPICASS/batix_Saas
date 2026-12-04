@@ -45,6 +45,7 @@ import {
     TrendingUp,
     Warehouse,
     X,
+    Calculator,
 } from 'lucide-react';
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import ToastContainer from '@/Components/ToastContainer';
@@ -343,6 +344,13 @@ export default function Authenticated({
                 active: route().current('sales.credits*'),
                 icon: CreditCard,
                 module: 'credits',
+            },
+            {
+                label: t.nav.registerSessions,
+                href: buildRoute('cash-registers.sessions.index'),
+                active: route().current('cash-registers.*'),
+                icon: Calculator,
+                module: 'cash_register',
             },
             ...(isCashier() ? [] : [{
                 label: t.nav.returnedInventory,
