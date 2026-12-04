@@ -76,7 +76,7 @@ class OfflineSaleSyncTest extends TestCase
         $sale = Sale::firstOrFail();
         $this->assertSame('multiple', $sale->payment_method);
         $this->assertEquals(500, (float) $sale->change_amount);
-        $this->assertEquals([['wave', 2000.0], ['cash', 1000.0]], $sale->payments()->orderBy('id')->get()->map(fn ($p) => [$p->method, (float) $p->amount])->all());
+        $this->assertEquals([['cash', 1000.0], ['wave', 2000.0]], $sale->payments()->orderBy('id')->get()->map(fn ($p) => [$p->method, (float) $p->amount])->all());
     }
 
     public function test_a_queued_sale_is_recorded_and_stock_is_decremented(): void

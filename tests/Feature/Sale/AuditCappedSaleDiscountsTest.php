@@ -39,6 +39,7 @@ class AuditCappedSaleDiscountsTest extends TestCase
             'shop_id' => $this->shop->id, 'stock_quantity' => 10, 'track_stock' => true, 'tax_rate' => $rate,
         ]);
 
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id,
             'payment_method' => 'cash',

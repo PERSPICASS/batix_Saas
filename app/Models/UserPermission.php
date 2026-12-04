@@ -29,6 +29,7 @@ class UserPermission extends Model
         'sales' => 'Ventes',
         'sales_delete' => 'Annuler une vente',
         'sales_restore' => 'Réactiver une vente',
+        'cash_register' => 'Caisse (sessions)',
         'returns' => 'Retours',
         'returned_inventory' => 'Inventaire retours',
         'credits' => 'Créances',
@@ -75,6 +76,7 @@ class UserPermission extends Model
                 'sales' => ['can_view' => true, 'can_create' => true, 'can_edit' => false, 'can_delete' => true],
                 'sales_delete' => ['can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_delete' => true],
                 'sales_restore' => ['can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_delete' => false],
+                'cash_register' => ['can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => true],
                 'returns' => ['can_view' => true, 'can_create' => true, 'can_edit' => false, 'can_delete' => true],
                 'returned_inventory' => ['can_view' => true, 'can_create' => false, 'can_edit' => true, 'can_delete' => false],
                 'credits' => ['can_view' => true, 'can_create' => false, 'can_edit' => true, 'can_delete' => false],
@@ -115,6 +117,8 @@ class UserPermission extends Model
             ],
             'cashier', 'caisse' => [
                 'sales' => ['can_view' => true, 'can_create' => true, 'can_edit' => false, 'can_delete' => false],
+                // Ouvrir, sortir de l'argent, clôturer sa propre caisse : sans session, pas de vente.
+                'cash_register' => ['can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => false],
                 'quotes' => ['can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => false],
                 'returns' => ['can_view' => true, 'can_create' => true, 'can_edit' => false, 'can_delete' => false],
                 'credits' => ['can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_delete' => false],
@@ -123,6 +127,7 @@ class UserPermission extends Model
             ],
             'employee', 'staff' => [
                 'sales' => ['can_view' => true, 'can_create' => true, 'can_edit' => false, 'can_delete' => false],
+                'cash_register' => ['can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => false],
                 'quotes' => ['can_view' => true, 'can_create' => true, 'can_edit' => false, 'can_delete' => false],
                 'customers' => ['can_view' => true, 'can_create' => true, 'can_edit' => true, 'can_delete' => false],
                 'products' => ['can_view' => true, 'can_create' => false, 'can_edit' => false, 'can_delete' => false],

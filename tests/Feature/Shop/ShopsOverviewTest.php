@@ -51,6 +51,7 @@ class ShopsOverviewTest extends TestCase
 
     private function sell(Shop $shop, Product $product, int $quantity, array $attrs = []): Sale
     {
+        $this->atRegister($this->owner, $shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", array_merge([
             'shop_id' => $shop->id,
             'payment_method' => 'cash',

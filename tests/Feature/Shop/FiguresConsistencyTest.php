@@ -42,6 +42,7 @@ class FiguresConsistencyTest extends TestCase
 
         $code = $this->owner->code_user;
         $sell = function (int $qty, array $attrs = []) use ($code) {
+            $this->atRegister($this->owner, $this->shop->id);
             $this->actingAs($this->owner)->post("/{$code}/ventes", array_merge([
                 'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => $qty * 1000,
                 'items' => [['product_id' => $this->hammer->id, 'quantity' => $qty, 'unit_price' => 1000]],

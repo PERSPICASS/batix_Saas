@@ -46,6 +46,7 @@ class FrozenCostTest extends TestCase
 
     public function test_a_past_sale_keeps_its_margin_when_the_cost_moves(): void
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => 2000,
             'items' => [['product_id' => $this->hammer->id, 'quantity' => 2, 'unit_price' => 1000]],

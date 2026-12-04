@@ -3,6 +3,9 @@
 namespace App\Http\Controllers;
 
 use App\Models\Category;
+use App\Models\CashRegister;
+use App\Models\HeldSale;
+use App\Models\RegisterSession;
 use App\Support\PaymentMethod;
 use App\Rules\QuantityForProduct;
 use App\Support\Unit;
@@ -224,6 +227,24 @@ class SaleController extends Controller
                 ->orderBy('order')->orderBy('name')
                 ->get(['id', 'name']),
             'preorder' => $preorder,
+            'registers' => CashRegister::where('shop_id', $activeShopId)->where('is_active', true)
+                ->with('openSession:id,cash_register_id,opened_by_name,opened_at')
+                ->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($r) => [
+                    'id' => $r->id,
+                    'name' => $r->name,
+                    'open_by' => $r->openSession?->opened_by_name,
+                ]),
+            'session' => ($session = RegisterSession::openFor(Auth::user()))
+                ? app(CashRegisterController::class)->summary($session->load('register:id,name'))
+                : null,
+            'heldSales' => HeldSale::where('shop_id', $activeShopId)->latest()
+                ->get(['id', 'label', 'total', 'customer_id', 'cart', 'user_id', 'created_at']),
+            // Chargé à la demande (« Ventes de la session ») : pas à chaque ouverture.
+            'sessionSales' => Inertia::optional(fn () => $session
+                ? $session->sales()->with('payments:id,sale_id,method,amount')->latest()
+                    ->get(['id', 'ticket_number', 'total', 'status', 'payment_method', 'remaining_amount', 'created_at'])
+                : []),
             'exchange' => $request->filled('exchange') ? $this->exchangePreview($request, (int) $activeShopId) : null,
         ]);
     }
@@ -250,6 +271,7 @@ class SaleController extends Controller
         ]);
 
         $shop = Auth::user()->accessibleShopsQuery()->findOrFail($validated['shop_id']);
+        $this->requireOpenSession($shop->id);
         $preorderId = $validated['preorder_id'] ?? null;
         unset($validated['preorder_id']);
         $validated['user_id'] = Auth::id();
@@ -282,6 +304,20 @@ class SaleController extends Controller
             'sale' => $sale->id,
             'print' => '1'
         ])->with('success', $msg);
+    }
+
+    /**
+     * Encaisser au comptoir exige une caisse ouverte : la clôture doit pouvoir tout
+     * compter. Les ventes hors ligne déjà encaissées, l'API et l'appli mobile ne passent
+     * pas par ici et ne sont jamais refusées pour cette raison.
+     */
+    private function requireOpenSession(int $shopId): void
+    {
+        if (!RegisterSession::coveringFor(Auth::id(), $shopId)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'register_session' => "Ouvrez la caisse avant d'encaisser.",
+            ]);
+        }
     }
 
     /**
@@ -319,6 +355,7 @@ class SaleController extends Controller
         ]);
 
         $shop = $user->accessibleShopsQuery()->findOrFail($validated['shop_id']);
+        $this->requireOpenSession($shop->id);
         $lines = $validated['lines'];
         unset($validated['lines']);
         $validated['user_id'] = $user->id;

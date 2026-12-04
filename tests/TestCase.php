@@ -2,7 +2,9 @@
 
 namespace Tests;
 
+use App\Models\RegisterSession;
 use App\Models\Shop;
+use App\Models\User;
 use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
@@ -22,6 +24,32 @@ abstract class TestCase extends BaseTestCase
      * porte l'abonnement. Les tests qui portent justement sur les quotas ou l'expiration
      * créent leur propre abonnement et n'utilisent pas ce raccourci.
      */
+    /**
+     * Met ce vendeur à la caisse de cette boutique : encaisser exige une session ouverte,
+     * et une personne n'en tient qu'une à la fois (sa session ailleurs est clôturée).
+     */
+    protected function atRegister(User $user, Shop|int $shop): RegisterSession
+    {
+        $shopId = $shop instanceof Shop ? $shop->id : $shop;
+
+        $open = RegisterSession::openFor($user);
+        if ($open && $open->shop_id === $shopId) {
+            return $open;
+        }
+        $open?->update(['closed_at' => now(), 'expected_cash' => 0, 'counted_cash' => 0]);
+
+        $register = \App\Models\CashRegister::firstOrCreate(['shop_id' => $shopId, 'name' => 'Caisse 1']);
+        $register->openSession()->first()?->update(['closed_at' => now(), 'expected_cash' => 0, 'counted_cash' => 0]);
+
+        return $register->sessions()->create([
+            'shop_id' => $shopId,
+            'opened_by' => $user->id,
+            'opened_by_name' => $user->name,
+            'opened_at' => now()->subMinute(),
+            'opening_float' => 0,
+        ]);
+    }
+
     protected function subscribeOwnerOf(Shop $shop): void
     {
         $this->subscribeAccount($shop->fresh()->user_id);

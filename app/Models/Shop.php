@@ -66,6 +66,11 @@ class Shop extends Model
                 $shop->slug = Str::slug($shop->name);
             }
         });
+
+        // Encaisser exige une session de caisse : une boutique neuve doit avoir sa caisse.
+        static::created(function ($shop) {
+            $shop->cashRegisters()->create(['name' => 'Caisse 1']);
+        });
     }
 
     /**
@@ -226,6 +231,11 @@ class Shop extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    public function cashRegisters(): HasMany
+    {
+        return $this->hasMany(CashRegister::class);
     }
 
     public function sales(): HasMany

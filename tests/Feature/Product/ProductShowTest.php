@@ -43,6 +43,7 @@ class ProductShowTest extends TestCase
 
     public function test_the_sheet_shows_price_margin_stock_sales_and_other_shops(): void
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => 3000,
             'items' => [['product_id' => $this->cement->id, 'quantity' => 3, 'unit_price' => 1000]],
