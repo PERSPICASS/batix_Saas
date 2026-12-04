@@ -60,8 +60,14 @@ import { useLocale } from '@/contexts/LocaleContext';
 
 export default function Authenticated({
     header,
+    hideSidebar = false,
     children,
-}: PropsWithChildren<{ header?: ReactNode }>) {
+}: PropsWithChildren<{
+    header?: ReactNode;
+    /** Écrans plein espace (la caisse) : le menu se replie aussi sur grand écran et
+     *  s'ouvre en tiroir par le bouton menu, comme sur mobile. */
+    hideSidebar?: boolean;
+}>) {
     const page = usePage();
     const { t } = useLocale();
     const user = page.props.auth?.user;
@@ -83,6 +89,8 @@ export default function Authenticated({
         : null;
     const showExpiryBanner = daysUntilExpiry !== null && daysUntilExpiry <= 7 && user?.role === 'super_admin';
     const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
+    // Les classes qui fixent le menu à partir de lg ; vides quand il se replie partout.
+    const lgHidden = hideSidebar ? '' : 'lg:hidden';
     const [menuSearch, setMenuSearch] = useState('');
     const [reviewOpen, setReviewOpen] = useState(false);
     const myReview = (page.props.myReview as MyReview | null) ?? null;
@@ -499,13 +507,13 @@ export default function Authenticated({
                 <button
                     type="button"
                     onClick={() => setMobileSidebarOpen(false)}
-                    className="fixed inset-0 z-40 bg-slate-900/50 dark:bg-slate-950/70 lg:hidden"
+                    className={`fixed inset-0 z-40 bg-slate-900/50 dark:bg-slate-950/70 ${lgHidden}`}
                     aria-label={t.layout.closeMenu}
                 />
             )}
 
             <aside
-                className={`print:hidden fixed inset-y-0 left-0 z-50 w-72 border-r border-slate-200 bg-white/95 p-5 backdrop-blur-xl transition-transform duration-300 dark:border-white/10 dark:bg-slate-900/95 lg:translate-x-0 ${
+                className={`print:hidden fixed inset-y-0 left-0 z-50 w-72 border-r border-slate-200 bg-white/95 p-5 backdrop-blur-xl transition-transform duration-300 dark:border-white/10 dark:bg-slate-900/95 ${hideSidebar ? '' : 'lg:translate-x-0'} ${
                     mobileSidebarOpen ? 'translate-x-0' : '-translate-x-full'
                 }`}
             >
@@ -520,7 +528,7 @@ export default function Authenticated({
                         <button
                             type="button"
                             onClick={() => setMobileSidebarOpen(false)}
-                            className="rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10 lg:hidden"
+                            className={`rounded-lg p-2 text-slate-700 transition hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-white/10 ${lgHidden}`}
                         >
                             <X className="size-5" />
                         </button>
@@ -605,7 +613,7 @@ export default function Authenticated({
                 </div>
             </aside>
 
-            <div className="min-w-0 lg:pl-72 print:pl-0">
+            <div className={`min-w-0 print:pl-0 ${hideSidebar ? '' : 'lg:pl-72'}`}>
                 <header className="print:hidden sticky top-0 z-30 border-b border-slate-200 bg-white/90 px-4 py-4 backdrop-blur-xl dark:border-white/10 dark:bg-slate-950/80 sm:px-6 lg:px-8">
                     {/* Sur mobile, le titre de la page (souvent accompagné de boutons)
                         passe sous la barre d'icônes : sur une seule ligne, l'ensemble
@@ -614,7 +622,8 @@ export default function Authenticated({
                         <button
                             type="button"
                             onClick={() => setMobileSidebarOpen(true)}
-                            className="rounded-lg border border-slate-200 p-2 text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 lg:hidden"
+                            aria-label={t.layout.openMenu}
+                            className={`rounded-lg border border-slate-200 p-2 text-slate-700 transition hover:bg-slate-100 dark:border-white/15 dark:text-slate-200 dark:hover:bg-white/10 ${lgHidden}`}
                         >
                             <Menu className="size-5" />
                         </button>

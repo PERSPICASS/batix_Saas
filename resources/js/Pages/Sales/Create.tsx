@@ -476,7 +476,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
     const filteredCustomers = customers.filter((c) => matchesSearch(customerSearch, [c.name]));
 
     return (
-        <AuthenticatedLayout header={<h1 className="text-xl font-semibold text-slate-900 dark:text-white">{t.sales.checkout}</h1>}>
+        <AuthenticatedLayout hideSidebar header={<h1 className="text-xl font-semibold text-slate-900 dark:text-white">{t.sales.checkout}</h1>}>
             <Head title={t.sales.checkout} />
 
             {justQueued && (
