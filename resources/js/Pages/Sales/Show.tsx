@@ -7,6 +7,7 @@ import Currency, { useShopSettings } from '@/Components/Currency';
 import { useRoute } from '@/utils/route';
 import { useState, useEffect } from 'react';
 import { PageProps } from '@/types';
+import { MONEY_METHODS } from '@/utils/paymentMethods';
 import { useLocale } from '@/contexts/LocaleContext';
 import { discountPercent, refundPreview } from '@/utils/saleReturn';
 import QuantityInput from '@/Components/QuantityInput';
@@ -88,16 +89,6 @@ interface Props extends PageProps {
     /** Lien signé du ticket, transmis tel quel par le partage WhatsApp. */
     shareUrl: string;
 }
-
-const paymentMethodLabels: Record<string, string> = {
-    cash: 'Espèces',
-    card: 'Carte',
-    transfer: 'Virement',
-    check: 'Chèque',
-    mobile: 'Mobile',
-    multiple: 'Multiple',
-    credit: 'Crédit',
-};
 
 const statusLabels: Record<string, string> = {
     completed: 'Terminée',
@@ -557,7 +548,7 @@ export default function SalesShow({ sale, auth, shareUrl }: Props) {
                         <div className="flex justify-between text-sm">
                             <span className="text-slate-500 dark:text-slate-400">Mode de paiement:</span>
                             <span className="text-slate-900 dark:text-white">
-                                {paymentMethodLabels[displayedSale.payment_method] || displayedSale.payment_method}
+                                {(t.common.payment as Record<string, string>)[displayedSale.payment_method] || displayedSale.payment_method}
                             </span>
                         </div>
                         {/* Comment la vente a été réglée : les avoirs d'abord, puis l'argent réellement
@@ -689,11 +680,7 @@ export default function SalesShow({ sale, auth, shareUrl }: Props) {
                                     onChange={e => creditForm.setData('payment_method', e.target.value)}
                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 focus:border-amber-300 focus:outline-none dark:border-white/15 dark:bg-slate-800 dark:text-white"
                                 >
-                                    <option value="cash">Espèces</option>
-                                    <option value="card">Carte</option>
-                                    <option value="transfer">Virement</option>
-                                    <option value="check">Chèque</option>
-                                    <option value="mobile">Mobile</option>
+                                    {MONEY_METHODS.map((m) => <option key={m} value={m}>{(t.common.payment as Record<string, string>)[m]}</option>)}
                                 </select>
                             </div>
                             <div className="flex gap-3 pt-1">

@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\CustomerCredit;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Support\PaymentMethod;
 use App\Support\GlobalDiscount;
 use App\Models\Shop;
 use App\Support\ConcurrencySafe;
@@ -27,6 +28,10 @@ class SaleCreationService
      * $data must already be validated and contain: user_id, customer_id?,
      * payment_method, amount_paid, discount_amount?, credit_due_date?, notes?,
      * items[{product_id, quantity, unit_price}].
+     *
+     * payments[{method, amount}] — ce que le client remet, moyen par moyen (la caisse).
+     * Fourni, il décide de `amount_paid` et de `payment_method` ; absent (API, mobile,
+     * ventes hors ligne d'avant la mise à jour), une ligne unique est déduite des deux.
      */
     public static function create(array $data, Shop $shop): Sale
     {
@@ -111,6 +116,25 @@ class SaleCreationService
                 }
             }
 
+            $detailed = isset($data['payments']);
+            $payments = self::payments($data);
+            unset($data['payments']);
+            $tendered = round(array_sum(array_column($payments, 'amount')), 2);
+
+            if ($detailed) {
+                // On ne rend pas la monnaie par Wave ni par carte : ce qui n'est pas des
+                // espèces ne peut dépasser ce qu'il reste à payer une fois les avoirs déduits.
+                $nonCash = round(array_sum(array_map(
+                    fn ($p) => $p['method'] === PaymentMethod::CASH ? 0 : $p['amount'],
+                    $payments,
+                )), 2);
+                $due = max(0, round($total - $exchangeCredit - $storeCreditUsed, 2));
+                if ($nonCash > $due) {
+                    throw ValidationException::withMessages(['payments' => 'Seules les espèces rendent la monnaie : les autres moyens ne peuvent dépasser ' . number_format($due, 0, ',', ' ') . '.']);
+                }
+                $data['amount_paid'] = $tendered;
+            }
+
             $amountPaid = round((float) $data['amount_paid'] + $exchangeCredit + $storeCreditUsed, 2);
             $remaining = max(0, $total - $amountPaid);
             $change = max(0, $amountPaid - $total);
@@ -128,6 +152,10 @@ class SaleCreationService
             $data['exchange_credit'] = $exchangeCredit;
             $data['store_credit_used'] = $storeCreditUsed;
             $data['store_credit_kept'] = $kept;
+
+            if ($detailed) {
+                $data['payment_method'] = PaymentMethod::summarize($payments, $remaining);
+            }
 
             $data['status'] = $remaining > 0 ? 'pending' : 'completed';
             $data['subtotal'] = $subtotal;
@@ -163,6 +191,8 @@ class SaleCreationService
                 ]);
             }
 
+            self::recordPayments($sale, $payments, $change, $data['user_id'] ?? null);
+
             if ($storeCreditUsed > 0) {
                 CustomerCredit::create([
                     'shop_id' => $shop->id, 'customer_id' => $customer->id, 'user_id' => $data['user_id'] ?? null,
@@ -181,6 +211,65 @@ class SaleCreationService
 
             return $sale;
         }));
+    }
+
+    /**
+     * Les encaissements de la vente, regroupés par moyen.
+     *
+     * @return array<int, array{method: string, amount: float}>
+     */
+    private static function payments(array $data): array
+    {
+        if (isset($data['payments'])) {
+            $lines = $data['payments'];
+        } else {
+            // Ancien format : un moyen et un montant. « multiple » et l'acompte d'un crédit
+            // ne disent pas comment l'argent a été remis.
+            $method = in_array($data['payment_method'] ?? null, PaymentMethod::MONEY, true)
+                ? $data['payment_method']
+                : 'unspecified';
+            $lines = [['method' => $method, 'amount' => $data['amount_paid'] ?? 0]];
+        }
+
+        $byMethod = [];
+        foreach ($lines as $line) {
+            $amount = round((float) $line['amount'], 2);
+            if ($amount <= 0) {
+                continue;
+            }
+            $byMethod[$line['method']] = round(($byMethod[$line['method']] ?? 0) + $amount, 2);
+        }
+
+        return array_map(
+            fn ($method, $amount) => ['method' => $method, 'amount' => $amount],
+            array_keys($byMethod),
+            $byMethod,
+        );
+    }
+
+    /**
+     * Une ligne par moyen, pour ce qui reste en caisse : la monnaie rendue sort des espèces.
+     */
+    private static function recordPayments(Sale $sale, array $payments, float $change, ?int $userId): void
+    {
+        foreach ($payments as $payment) {
+            $amount = $payment['amount'];
+            if ($payment['method'] === PaymentMethod::CASH || count($payments) === 1) {
+                $amount = round($amount - $change, 2);
+                $change = 0;
+            }
+            if ($amount <= 0) {
+                continue;
+            }
+
+            $sale->payments()->create([
+                'shop_id' => $sale->shop_id,
+                'user_id' => $userId,
+                'method' => $payment['method'],
+                'amount' => $amount,
+                'kind' => 'sale',
+            ]);
+        }
     }
 
     /**

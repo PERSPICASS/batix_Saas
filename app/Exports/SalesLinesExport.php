@@ -36,6 +36,10 @@ class SalesLinesExport implements FromQuery, WithHeadings, WithMapping, WithColu
         'transfer' => 'Virement',
         'check' => 'Chèque',
         'mobile' => 'Mobile money',
+        'orange_money' => 'Orange Money',
+        'mtn_momo' => 'MTN MoMo',
+        'moov_money' => 'Moov Money',
+        'wave' => 'Wave',
         'multiple' => 'Multiple',
         'credit' => 'Crédit',
     ];

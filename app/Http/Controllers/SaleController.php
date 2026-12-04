@@ -2,6 +2,8 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
+use App\Support\PaymentMethod;
 use App\Rules\QuantityForProduct;
 use App\Support\Unit;
 use App\Exports\SalesLinesExport;
@@ -187,7 +189,7 @@ class SaleController extends Controller
             ->get(['id', 'name'])
             ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'credit_balance' => round((float) $c->credit_balance, 2)]);
 
-        $posColumns = ['id', 'parent_id', 'name', 'sku', 'image', 'selling_price', 'tax_rate', 'stock_quantity', 'unit', 'has_variations'];
+        $posColumns = ['id', 'parent_id', 'name', 'sku', 'barcode', 'category_id', 'image', 'selling_price', 'tax_rate', 'stock_quantity', 'track_stock', 'min_stock_alert', 'unit', 'has_variations'];
 
         $products = Product::where('shop_id', $activeShopId)
             ->where('is_active', true)
@@ -216,6 +218,11 @@ class SaleController extends Controller
             'shops' => $shops,
             'customers' => $customers,
             'products' => $products,
+            // Les pastilles de la caisse : seulement les catégories qui ont un produit en vente.
+            'categories' => Category::visibleTo(Auth::user())
+                ->whereIn('id', $products->pluck('category_id')->filter()->unique())
+                ->orderBy('order')->orderBy('name')
+                ->get(['id', 'name']),
             'preorder' => $preorder,
             'exchange' => $request->filled('exchange') ? $this->exchangePreview($request, (int) $activeShopId) : null,
         ]);
@@ -226,7 +233,10 @@ class SaleController extends Controller
         $validated = $request->validate([
             'shop_id'            => 'required|exists:shops,id',
             'customer_id'        => 'nullable|exists:customers,id',
-            'payment_method'     => 'required|in:cash,card,transfer,check,mobile,multiple,credit',
+            'payment_method'     => ['required', PaymentMethod::saleRule()],
+            'payments'           => 'nullable|array|max:10',
+            'payments.*.method'  => ['required', PaymentMethod::moneyRule()],
+            'payments.*.amount'  => 'required|numeric|gt:0',
             'amount_paid'        => 'required|numeric|min:0',
             'discount_amount'    => 'nullable|numeric|min:0',
             'credit_due_date'    => 'nullable|date|after_or_equal:today',
@@ -288,7 +298,10 @@ class SaleController extends Controller
         $validated = $request->validate([
             'shop_id'               => 'required|exists:shops,id',
             'customer_id'           => 'nullable|exists:customers,id',
-            'payment_method'        => 'required|in:cash,card,transfer,check,mobile,multiple,credit',
+            'payment_method'        => ['required', PaymentMethod::saleRule()],
+            'payments'              => 'nullable|array|max:10',
+            'payments.*.method'     => ['required', PaymentMethod::moneyRule()],
+            'payments.*.amount'     => 'required|numeric|gt:0',
             'amount_paid'           => 'required|numeric|min:0',
             'discount_amount'       => 'nullable|numeric|min:0',
             'credit_due_date'       => 'nullable|date|after_or_equal:today',
@@ -381,7 +394,7 @@ class SaleController extends Controller
 
         $validated = $request->validate([
             'payment_amount'  => 'required|numeric|min:0.01',
-            'payment_method'  => 'required|in:cash,card,transfer,check,mobile',
+            'payment_method'  => ['required', PaymentMethod::moneyRule()],
             'notes'           => 'nullable|string',
         ]);
 
@@ -405,6 +418,14 @@ class SaleController extends Controller
             }
 
             $newRemaining = round($sale->remaining_amount - $validated['payment_amount'], 2);
+
+            $sale->payments()->create([
+                'shop_id' => $sale->shop_id,
+                'user_id' => Auth::id(),
+                'method'  => $validated['payment_method'],
+                'amount'  => $validated['payment_amount'],
+                'kind'    => 'credit_repayment',
+            ]);
 
             $sale->update([
                 'amount_paid'      => $sale->amount_paid + $validated['payment_amount'],

@@ -62,6 +62,23 @@ class OfflineSaleSyncTest extends TestCase
         );
     }
 
+    /** Une vente mise en file depuis la nouvelle caisse garde le détail de ses paiements. */
+    public function test_a_queued_split_payment_keeps_its_lines(): void
+    {
+        [$user, $shop, $product] = $this->sellerWithStock(10);
+        $product->update(['tax_rate' => 0]);
+        $payload = $this->payload($shop, $product, (string) Str::uuid(), 3);
+        $payload['payments'] = [['method' => 'wave', 'amount' => 2000], ['method' => 'cash', 'amount' => 1500]];
+        $payload['amount_paid'] = 3500;
+
+        $this->sync($user, [$payload])->assertOk()->assertJsonPath('results.0.status', 'synced');
+
+        $sale = Sale::firstOrFail();
+        $this->assertSame('multiple', $sale->payment_method);
+        $this->assertEquals(500, (float) $sale->change_amount);
+        $this->assertEquals([['wave', 2000.0], ['cash', 1000.0]], $sale->payments()->orderBy('id')->get()->map(fn ($p) => [$p->method, (float) $p->amount])->all());
+    }
+
     public function test_a_queued_sale_is_recorded_and_stock_is_decremented(): void
     {
         [$user, $shop, $product] = $this->sellerWithStock(10);

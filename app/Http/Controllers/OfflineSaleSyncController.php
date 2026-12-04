@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PaymentMethod;
 use App\Rules\QuantityForProduct;
 use App\Models\Sale;
 use App\Services\ActivityLogger;
@@ -38,7 +39,11 @@ class OfflineSaleSyncController extends Controller
             'sales.*.client_uuid'       => 'required|uuid',
             'sales.*.shop_id'           => 'required|exists:shops,id',
             'sales.*.customer_id'       => 'nullable|exists:customers,id',
-            'sales.*.payment_method'    => 'required|in:cash,card,transfer,check,mobile,multiple,credit',
+            'sales.*.payment_method'    => ['required', PaymentMethod::saleRule()],
+            // Absent des ventes mises en file avant la caisse à paiements multiples.
+            'sales.*.payments'          => 'nullable|array|max:10',
+            'sales.*.payments.*.method' => ['required', PaymentMethod::moneyRule()],
+            'sales.*.payments.*.amount' => 'required|numeric|gt:0',
             'sales.*.amount_paid'       => 'required|numeric|min:0',
             'sales.*.discount_amount'   => 'nullable|numeric|min:0',
             'sales.*.sale_date'         => 'required|date',
