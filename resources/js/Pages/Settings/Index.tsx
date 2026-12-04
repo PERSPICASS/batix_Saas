@@ -20,7 +20,8 @@ import {
     Image as ImageIcon,
     Upload,
     X,
-    Printer
+    Printer,
+    Gift,
 } from 'lucide-react';
 import InputError from '@/Components/InputError';
 import FneSettingsCard, { FneSettings } from '@/Components/FneSettingsCard';
@@ -51,6 +52,10 @@ interface Shop {
     receipt_width?: number;
     receipt_auto_print?: boolean;
     max_cashier_discount?: string | number | null;
+    loyalty_enabled?: boolean;
+    loyalty_earn_per?: string | number;
+    loyalty_point_value?: string | number;
+    loyalty_min_redeem?: number;
 }
 
 interface Props {
@@ -89,6 +94,10 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
         receipt_width: shop?.receipt_width === 58 ? 58 : 80,
         receipt_auto_print: shop?.receipt_auto_print ?? true,
         max_cashier_discount: shop?.max_cashier_discount != null ? String(Number(shop.max_cashier_discount)) : '',
+        loyalty_enabled: shop?.loyalty_enabled ?? false,
+        loyalty_earn_per: String(Number(shop?.loyalty_earn_per ?? 1000)),
+        loyalty_point_value: String(Number(shop?.loyalty_point_value ?? 10)),
+        loyalty_min_redeem: String(shop?.loyalty_min_redeem ?? 100),
         _method: 'PATCH',
     });
 
@@ -542,6 +551,55 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
                                 <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t.cashRegister.maxDiscountHelp}</p>
                                 <InputError message={errors.max_cashier_discount} />
                             </div>
+                        </div>
+                    </div>
+
+                    {/* Fidélité client */}
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+                        <div className="mb-6 flex items-center gap-2">
+                            <Gift className="size-5 text-amber-300" />
+                            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t.cashRegister.loyaltySection}</h2>
+                        </div>
+                        <div className="space-y-4">
+                            <label className="flex items-start gap-3">
+                                <input
+                                    type="checkbox"
+                                    checked={data.loyalty_enabled}
+                                    onChange={(e) => setData('loyalty_enabled', e.target.checked)}
+                                    className="mt-0.5 rounded border-white/20 bg-slate-950 text-amber-300 focus:ring-amber-300"
+                                />
+                                <span className="text-sm">
+                                    <span className="font-medium text-slate-700 dark:text-slate-200">{t.cashRegister.loyaltyEnabled}</span>
+                                    <span className="block text-slate-500 dark:text-slate-400">{t.cashRegister.loyaltyEnabledHelp}</span>
+                                </span>
+                            </label>
+                            {data.loyalty_enabled && (
+                                <div className="grid gap-4 sm:grid-cols-3">
+                                    {([
+                                        ['loyalty_earn_per', t.cashRegister.loyaltyEarnPer, '1'],
+                                        ['loyalty_point_value', t.cashRegister.loyaltyPointValue, 'any'],
+                                        ['loyalty_min_redeem', t.cashRegister.loyaltyMinRedeem, '1'],
+                                    ] as const).map(([field, label, step]) => (
+                                        <div key={field}>
+                                            <label htmlFor={field} className="block text-sm font-medium text-slate-700 dark:text-slate-200">{label}</label>
+                                            <input
+                                                id={field}
+                                                type="number" min="1" step={step} inputMode="decimal"
+                                                value={data[field]}
+                                                onChange={(e) => setData(field, e.target.value)}
+                                                className="mt-1 block w-32 rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 focus:border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-300 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200"
+                                            />
+                                            <InputError message={errors[field]} />
+                                        </div>
+                                    ))}
+                                    <p className="text-xs text-slate-500 dark:text-slate-400 sm:col-span-3">
+                                        {t.cashRegister.loyaltyExample
+                                            .replace(':earn', Number(data.loyalty_earn_per || 0).toLocaleString())
+                                            .replace(':value', Number(data.loyalty_point_value || 0).toLocaleString())
+                                            .replace(':min', Number(data.loyalty_min_redeem || 0).toLocaleString())}
+                                    </p>
+                                </div>
+                            )}
                         </div>
                     </div>
 

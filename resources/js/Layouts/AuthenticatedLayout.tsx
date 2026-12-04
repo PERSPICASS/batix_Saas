@@ -46,6 +46,7 @@ import {
     Warehouse,
     X,
     Calculator,
+    Activity,
 } from 'lucide-react';
 import ApplicationLogo from '@/Components/ApplicationLogo';
 import ToastContainer from '@/Components/ToastContainer';
@@ -356,10 +357,17 @@ export default function Authenticated({
             {
                 label: t.nav.registerSessions,
                 href: buildRoute('cash-registers.sessions.index'),
-                active: route().current('cash-registers.*'),
+                active: route().current('cash-registers.*') && !route().current('cash-registers.live'),
                 icon: Calculator,
                 module: 'cash_register',
             },
+            ...(isAccountAdmin || user?.role === 'manager' ? [{
+                label: t.nav.liveRegisters,
+                href: buildRoute('cash-registers.live'),
+                active: route().current('cash-registers.live'),
+                icon: Activity,
+                module: 'cash_register',
+            }] : []),
             ...(isCashier() ? [] : [{
                 label: t.nav.returnedInventory,
                 href: buildRoute('returned-inventory.index'),

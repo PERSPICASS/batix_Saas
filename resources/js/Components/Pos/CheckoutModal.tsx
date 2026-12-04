@@ -2,8 +2,8 @@ import Modal from '@/Components/Modal';
 import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
 import { MOBILE_MONEY_METHODS, MONEY_METHODS } from '@/utils/paymentMethods';
-import { PaymentLine, Settlement, STORE_CREDIT, pressKey, quickAmounts, settle } from '@/utils/checkout';
-import { Delete, Plus, Wallet, X } from 'lucide-react';
+import { LoyaltyRules, PaymentLine, Settlement, STORE_CREDIT, loyaltyProblem, maxRedeemablePoints, pressKey, quickAmounts, settle } from '@/utils/checkout';
+import { Delete, Gift, Plus, Wallet, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 
 interface Line {
@@ -17,6 +17,8 @@ export interface CheckoutResult {
     settlement: Settlement;
     keptAsCredit: number;
     dueDate: string;
+    /** Les points de fidélité utilisés (0 : aucun). */
+    loyaltyPoints: number;
 }
 
 interface Props {
@@ -29,7 +31,9 @@ interface Props {
     exchangeCredit: number;
     /** Montant déjà acquis à proposer en espèces (acompte d'une pré-commande). */
     initialCash?: number;
-    customer: { name: string; credit_balance: number } | null;
+    customer: { name: string; credit_balance: number; loyalty_points?: number } | null;
+    /** Le barème de fidélité ; null quand la boutique ne l'a pas activée. */
+    loyalty?: LoyaltyRules | null;
     isExchange: boolean;
     offline: boolean;
     processing: boolean;
@@ -41,13 +45,23 @@ const amountOf = (line: Line) => parseFloat(line.amount || '0') || 0;
 const groupDigits = (n: number) => new Intl.NumberFormat('fr-FR', { maximumFractionDigits: 2 }).format(n);
 
 export default function CheckoutModal({
-    show, onClose, itemCount, total, exchangeCredit, initialCash = 0, customer, isExchange, offline, processing, serverError, onValidate,
+    show, onClose, itemCount, total, exchangeCredit, initialCash = 0, customer, loyalty = null, isExchange, offline, processing, serverError, onValidate,
 }: Props) {
     const { t } = useLocale();
     const { formatCurrency } = useShopSettings();
     const labels = t.common.payment as Record<string, string>;
 
-    const due = Math.round((total - exchangeCredit) * 100) / 100;
+    // Les points paient avant tout le reste, comme un avoir : ce qui reste dû se règle ensuite.
+    const dueBeforePoints = Math.round((total - exchangeCredit) * 100) / 100;
+    const [pointsInput, setPointsInput] = useState('');
+    const pointsBalance = customer?.loyalty_points ?? 0;
+    const maxPoints = loyalty ? maxRedeemablePoints(pointsBalance, loyalty, dueBeforePoints) : 0;
+    const points = loyalty ? Math.max(0, Math.floor(parseFloat(pointsInput || '0') || 0)) : 0;
+    const pointsProblem = loyalty ? loyaltyProblem(points, pointsBalance, loyalty, dueBeforePoints) : null;
+    const loyaltyAmount = loyalty && points > 0 && !pointsProblem ? Math.round(points * loyalty.point_value * 100) / 100 : 0;
+    const showLoyalty = !!loyalty && !!customer && pointsBalance > 0 && !offline;
+
+    const due = Math.round((dueBeforePoints - loyaltyAmount) * 100) / 100;
     const [lines, setLines] = useState<Line[]>([{ method: 'cash', amount: '' }]);
     const [active, setActive] = useState(0);
     const [keepInput, setKeepInput] = useState('');
@@ -62,6 +76,7 @@ export default function CheckoutModal({
         setKeepInput('');
         setDueDate('');
         setTried(false);
+        setPointsInput('');
     }, [show, initialCash]);
 
     const parsed: PaymentLine[] = lines.map((l) => ({
@@ -87,8 +102,13 @@ export default function CheckoutModal({
         else if (s.storeCredit > balance) list.push(t.sales.pos.creditExceeded(formatCurrency(balance)));
         // Pas avant la première frappe : tout encaissement commence avec un reste dû.
         if (s.remaining > 0 && !customer && (s.received > 0 || tried)) list.push(t.sales.pos.creditNeedsCustomer);
+        if (pointsProblem && loyalty) {
+            list.push(pointsProblem === 'min' ? t.cashRegister.pointsMin(loyalty.min_redeem)
+                : pointsProblem === 'balance' ? t.cashRegister.pointsBalance(pointsBalance)
+                : t.cashRegister.pointsOverDue);
+        }
         return list;
-    }, [s.nonCashOverflow, s.storeCredit, s.remaining, s.received, tried, customer, balance, t, formatCurrency]);
+    }, [s.nonCashOverflow, s.storeCredit, s.remaining, s.received, tried, customer, balance, t, formatCurrency, pointsProblem, loyalty, pointsBalance]);
 
     const blocked = problems.length > 0 || (s.remaining > 0 && !customer);
     const canValidate = itemCount > 0 && !blocked && !processing;
@@ -125,7 +145,7 @@ export default function CheckoutModal({
     const validate = () => {
         setTried(true);
         if (!canValidate) return;
-        onValidate({ settlement: s, keptAsCredit: kept, dueDate });
+        onValidate({ settlement: s, keptAsCredit: kept, dueDate, loyaltyPoints: loyaltyAmount > 0 ? points : 0 });
     };
 
     // Le pavé répond aussi au clavier physique ; F9 ou Entrée valident.
@@ -166,7 +186,35 @@ export default function CheckoutModal({
                         {exchangeCredit > 0 && (
                             <p className="mt-2 text-xs text-emerald-400">{t.sales.exchange.credit} : −{formatCurrency(exchangeCredit)}</p>
                         )}
+                        {loyaltyAmount > 0 && (
+                            <p className="mt-2 text-xs text-emerald-400">{t.cashRegister.pointsUsed(points)} : −{formatCurrency(loyaltyAmount)}</p>
+                        )}
                     </div>
+
+                    {showLoyalty && loyalty && (
+                        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-amber-300/30 bg-amber-300/5 px-4 py-3 text-sm">
+                            <Gift className="size-5 shrink-0 text-amber-300" />
+                            <span className="min-w-0 flex-1">
+                                <span className="font-medium text-white">{t.cashRegister.pointsAvailable(pointsBalance)}</span>
+                                <span className="block text-xs text-slate-400">
+                                    {maxPoints > 0 ? t.cashRegister.pointsWorth(formatCurrency(maxPoints * loyalty.point_value)) : t.cashRegister.pointsMin(loyalty.min_redeem)}
+                                </span>
+                            </span>
+                            <input
+                                type="number" min="0" step="1" inputMode="numeric"
+                                value={pointsInput} placeholder="0"
+                                aria-label={t.cashRegister.pointsToUse}
+                                onChange={(e) => setPointsInput(e.target.value)}
+                                className="w-24 rounded-lg border border-white/15 bg-slate-950 px-2 py-1.5 text-right text-white"
+                            />
+                            {maxPoints > 0 && (
+                                <button type="button" onClick={() => setPointsInput(points === maxPoints ? '' : String(maxPoints))}
+                                    className="rounded-lg border border-amber-300/50 px-3 py-1.5 text-xs font-semibold text-amber-300 hover:bg-amber-300/10">
+                                    {points === maxPoints ? t.common.actions.reset : t.cashRegister.pointsUseMax}
+                                </button>
+                            )}
+                        </div>
+                    )}
 
                     <div>
                         <p className="mb-2 text-sm font-medium text-slate-300">{t.sales.pos.payments}</p>

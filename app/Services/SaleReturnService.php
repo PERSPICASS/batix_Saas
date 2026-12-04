@@ -168,5 +168,8 @@ class SaleReturnService
                 ->where('id', $item->id)
                 ->update(['is_returned' => $totalReturned >= $item->quantity]);
         }
+
+        // Un article rendu ne rapporte plus de points ; un retour annulé les rend.
+        LoyaltyService::sync($sale, 'Retour');
     }
 }

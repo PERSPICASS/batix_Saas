@@ -6,6 +6,7 @@ import { useForm } from '@inertiajs/react';
 import { FormEvent, ReactNode, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Lock, X } from 'lucide-react';
 import { breakdownTotal, cleanBreakdown, denominationsFor } from '@/utils/denominations';
+import { useManagerApproval } from '@/hooks/useManagerApproval';
 
 export interface RegisterOption {
     id: number;
@@ -27,6 +28,7 @@ export interface SessionSummary {
     sales_count: number;
     mobile_money?: MomoCheckData;
     counted_breakdown?: Record<string, number> | null;
+    display_code?: string | null;
 }
 
 export interface MomoCheckData {
@@ -139,22 +141,30 @@ export function OpenRegisterCard({ registers }: { registers: RegisterOption[] })
     );
 }
 
-export function CashOutModal({ show, onClose, session }: { show: boolean; onClose: () => void; session: SessionSummary }) {
+export function CashOutModal({ show, onClose, session, needsApproval = false }: { show: boolean; onClose: () => void; session: SessionSummary; needsApproval?: boolean }) {
     const { t } = useLocale();
     const route = useRoute();
     const { formatCurrency } = useShopSettings();
-    const { data, setData, post, processing, errors, reset } = useForm({ amount: '', reason: '', as_expense: true });
+    const { data, setData, post, transform, processing, errors, reset } = useForm({ amount: '', reason: '', as_expense: true });
+    const approval = useManagerApproval(needsApproval, session.shop_id);
 
-    const submit = (e: FormEvent) => {
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
+        // Un caissier fait valider la sortie par le gérant (code PIN) avant de l'envoyer.
+        const token = await approval.request('cash_out', formatCurrency(parseFloat(data.amount) || 0));
+        if (token === undefined) return;
+        transform((form) => ({ ...form, approval_token: token }));
         post(route('cash-registers.sessions.cash-out', { session: session.id }), {
             preserveScroll: true,
             onSuccess: () => { reset(); onClose(); },
         });
     };
 
+    const close = () => { approval.cancel(); onClose(); };
+
     return (
-        <Panel show={show} onClose={onClose} title={t.cashRegister.cashOut}>
+        <Panel show={show} onClose={close} title={t.cashRegister.cashOut}>
+            {approval.prompt ?? (
             <form onSubmit={submit} className="space-y-4">
                 <p className="text-sm text-slate-400">{t.cashRegister.inDrawer(formatCurrency(session.expected_now))}</p>
                 <label className="block space-y-1 text-sm text-slate-300">
@@ -177,8 +187,10 @@ export function CashOutModal({ show, onClose, session }: { show: boolean; onClos
                         <span className="block text-slate-400">{t.cashRegister.asExpenseHelp}</span>
                     </span>
                 </label>
+                {(errors as Record<string, string>).approval && <p className="text-sm text-rose-300">{(errors as Record<string, string>).approval}</p>}
                 <button type="submit" disabled={processing} className={primary}>{t.cashRegister.save}</button>
             </form>
+            )}
         </Panel>
     );
 }
@@ -442,6 +454,7 @@ export interface LastSale {
     change: number;
     remaining: number;
     store_credit_kept: number;
+    loyalty_points_earned?: number;
 }
 
 /** Après l'encaissement : la monnaie à rendre en grand, le ticket, le client suivant. */
@@ -466,6 +479,7 @@ export function SaleDoneModal({ sale, onClose, onPrint }: { sale: LastSale | nul
                     </div>
                     {sale.remaining > 0 && <p className="text-center text-sm font-medium text-rose-300">{t.cashRegister.remainingDue(formatCurrency(sale.remaining))}</p>}
                     {sale.store_credit_kept > 0 && <p className="text-center text-sm font-medium text-emerald-300">{t.cashRegister.keptCredit(formatCurrency(sale.store_credit_kept))}</p>}
+                    {(sale.loyalty_points_earned ?? 0) > 0 && <p className="text-center text-sm font-medium text-amber-300">{t.cashRegister.pointsEarned(sale.loyalty_points_earned ?? 0)}</p>}
                     <div className="grid grid-cols-2 gap-3">
                         <button type="button" onClick={onPrint} className="rounded-xl border border-white/15 py-3 font-semibold text-slate-100 hover:bg-white/10">
                             {t.cashRegister.printReceipt}

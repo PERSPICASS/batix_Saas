@@ -118,6 +118,14 @@ class SaleCreationService
                 }
             }
 
+            // Les points de fidélité paient comme un avoir : ils comptent dans
+            // `amount_paid`, sans être de l'argent remis aujourd'hui.
+            $loyaltyPoints = (int) ($data['loyalty_points_used'] ?? 0);
+            $loyaltyCustomer = $loyaltyPoints > 0 && !empty($data['customer_id'])
+                ? Customer::whereKey($data['customer_id'])->lockForUpdate()->first()
+                : null;
+            $loyaltyAmount = LoyaltyService::redeemAmount($shop, $loyaltyCustomer, $loyaltyPoints, $total - $exchangeCredit - $storeCreditUsed);
+
             $detailed = isset($data['payments']);
             $payments = self::payments($data);
             unset($data['payments']);
@@ -130,14 +138,14 @@ class SaleCreationService
                     fn ($p) => $p['method'] === PaymentMethod::CASH ? 0 : $p['amount'],
                     $payments,
                 )), 2);
-                $due = max(0, round($total - $exchangeCredit - $storeCreditUsed, 2));
+                $due = max(0, round($total - $exchangeCredit - $storeCreditUsed - $loyaltyAmount, 2));
                 if ($nonCash > $due) {
                     throw ValidationException::withMessages(['payments' => 'Seules les espèces rendent la monnaie : les autres moyens ne peuvent dépasser ' . number_format($due, 0, ',', ' ') . '.']);
                 }
                 $data['amount_paid'] = $tendered;
             }
 
-            $amountPaid = round((float) $data['amount_paid'] + $exchangeCredit + $storeCreditUsed, 2);
+            $amountPaid = round((float) $data['amount_paid'] + $exchangeCredit + $storeCreditUsed + $loyaltyAmount, 2);
             $remaining = max(0, $total - $amountPaid);
             $change = max(0, $amountPaid - $total);
 
@@ -154,6 +162,9 @@ class SaleCreationService
             $data['exchange_credit'] = $exchangeCredit;
             $data['store_credit_used'] = $storeCreditUsed;
             $data['store_credit_kept'] = $kept;
+            $data['loyalty_points_used'] = $loyaltyPoints;
+            $data['loyalty_amount'] = $loyaltyAmount;
+            $data['loyalty_points_earned'] = 0;
 
             if ($detailed) {
                 $data['payment_method'] = PaymentMethod::summarize($payments, $remaining);
@@ -220,6 +231,9 @@ class SaleCreationService
                     'notes' => "Reste de l'échange, vente {$sale->ticket_number}",
                 ]);
             }
+
+            LoyaltyService::recordRedeem($sale, $data['user_id'] ?? null);
+            LoyaltyService::sync($sale);
 
             return $sale;
         }));

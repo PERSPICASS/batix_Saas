@@ -6,6 +6,7 @@ use App\Models\RegisterSession;
 use App\Models\Sale;
 use App\Rules\QuantityForProduct;
 use App\Services\ActivityLogger;
+use App\Services\ManagerApproval;
 use App\Services\SaleReturnService;
 use App\Support\Unit;
 use Illuminate\Http\JsonResponse;
@@ -70,6 +71,7 @@ class PosReturnController extends Controller
             'lines.*.quantity' => ['required', 'numeric', 'gt:0', new QuantityForProduct],
             'lines.*.reason' => 'required|in:defective,wrong_item,not_satisfied,other',
             'notes' => 'nullable|string|max:500',
+            'approval_token' => 'nullable|string|max:100',
         ]);
 
         if ($sale->status === 'cancelled') {
@@ -89,7 +91,10 @@ class PosReturnController extends Controller
             throw ValidationException::withMessages(['lines' => "Un article n'appartient pas à cette vente."]);
         }
 
-        [$credited, $cash] = DB::transaction(function () use ($sale, $items, $validated, $user) {
+        // Un caissier ne rembourse pas seul : le gérant valide avec son code.
+        $approverId = ManagerApproval::require($user, $validated['approval_token'] ?? null, $sale->shop_id, 'return');
+
+        [$credited, $cash] = DB::transaction(function () use ($sale, $items, $validated, $user, $approverId) {
             $sale = Sale::whereKey($sale->id)->lockForUpdate()->firstOrFail();
             $credited = 0.0;
             $cash = 0.0;
@@ -99,6 +104,10 @@ class PosReturnController extends Controller
                     $sale, $items[$line['sale_item_id']], (float) $line['quantity'], $validated['refund_method'],
                     $line['reason'], $validated['notes'] ?? null, $user
                 );
+
+                if ($approverId) {
+                    $return->update(['approved_by' => $approverId]);
+                }
 
                 if ($validated['refund_method'] === 'store_credit') {
                     SaleReturnService::keepAsStoreCredit($sale, $return, $owedBack, $user);

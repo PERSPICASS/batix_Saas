@@ -224,6 +224,8 @@ class CreditController extends Controller
                 'notes'            => $sale->notes ? $sale->notes . "\n" . $note : $note,
             ]);
 
+            \App\Services\LoyaltyService::sync($sale, 'Paiement du crédit');
+
             return ['sale' => $sale, 'newRemaining' => $newRemaining];
         });
 

@@ -10,6 +10,7 @@ use App\Models\RegisterSession;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Services\ActivityLogger;
+use App\Services\ManagerApproval;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -92,12 +93,15 @@ class CashRegisterController extends Controller
             'amount' => 'required|numeric|gt:0|max:9999999999',
             'reason' => 'required|string|max:255',
             'as_expense' => 'boolean',
+            'approval_token' => 'nullable|string|max:100',
         ]);
 
         $user = Auth::user();
         $this->ensureOperable($session, $user);
+        // L'argent qui sort du tiroir sans vente : validé par le gérant pour un caissier.
+        $approverId = ManagerApproval::require($user, $validated['approval_token'] ?? null, $session->shop_id, 'cash_out');
 
-        DB::transaction(function () use ($session, $validated, $user) {
+        DB::transaction(function () use ($session, $validated, $user, $approverId) {
             $session = RegisterSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
 
             // On ne sort pas du tiroir plus que ce qu'il contient.
@@ -128,6 +132,7 @@ class CashRegisterController extends Controller
                 'amount' => $validated['amount'],
                 'reason' => $validated['reason'],
                 'expense_id' => $expenseId,
+                'approved_by' => $approverId,
             ]);
         });
 
@@ -423,6 +428,7 @@ class CashRegisterController extends Controller
             'counted_cash' => $session->counted_cash !== null ? (float) $session->counted_cash : null,
             'closing_notes' => $session->closing_notes,
             'counted_breakdown' => $session->counted_breakdown,
+            'display_code' => $session->isOpen() ? $session->display_code : null,
         ];
 
         if (!$withTotals) {

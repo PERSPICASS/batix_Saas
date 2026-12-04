@@ -51,6 +51,7 @@ class User extends Authenticatable
         'google2fa_secret',
         'recovery_codes',
         'invitation_token',
+        'approval_pin',
     ];
 
     /**

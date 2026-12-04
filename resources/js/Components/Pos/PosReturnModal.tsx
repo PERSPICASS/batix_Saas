@@ -5,6 +5,7 @@ import { useRoute } from '@/utils/route';
 import { formatQuantity } from '@/utils/quantity';
 import { router } from '@inertiajs/react';
 import axios from 'axios';
+import { useManagerApproval } from '@/hooks/useManagerApproval';
 import { Repeat, Search, X } from 'lucide-react';
 import { FormEvent, useEffect, useState } from 'react';
 
@@ -26,7 +27,7 @@ const REASONS: Reason[] = ['defective', 'wrong_item', 'not_satisfied', 'other'];
  * est rendu, puis rembourser (espèces du tiroir ou avoir) ou échanger. L'échange rouvre la
  * caisse avec les articles rendus, comme depuis la fiche de la vente.
  */
-export default function PosReturnModal({ show, onClose }: { show: boolean; onClose: () => void }) {
+export default function PosReturnModal({ show, onClose, needsApproval = false, shopId }: { show: boolean; onClose: () => void; needsApproval?: boolean; shopId: number }) {
     const { t, locale } = useLocale();
     const route = useRoute();
     const { formatCurrency } = useShopSettings();
@@ -36,6 +37,7 @@ export default function PosReturnModal({ show, onClose }: { show: boolean; onClo
     const [reason, setReason] = useState<Reason>('defective');
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
+    const approval = useManagerApproval(needsApproval, shopId);
 
     useEffect(() => {
         if (show) return;
@@ -64,10 +66,13 @@ export default function PosReturnModal({ show, onClose }: { show: boolean; onClo
     const refundPreview = sale ? lines.reduce((sum, l) => sum + l.quantity * (sale.items.find((i) => i.id === l.sale_item_id)?.unit_price ?? 0), 0) : 0;
     const returnable = sale ? sale.items.some((i) => i.returnable > 0) && sale.status !== 'cancelled' : false;
 
-    const refund = (method: 'cash' | 'store_credit') => {
+    const refund = async (method: 'cash' | 'store_credit') => {
         if (!sale || lines.length === 0) return;
+        // Un caissier ne rembourse pas seul : le gérant valide avec son code PIN.
+        const token = await approval.request('return', `${sale.ticket_number} · ${formatCurrency(refundPreview)}`);
+        if (token === undefined) return;
         setBusy(true); setError(null);
-        router.post(route('pos-returns.store', { sale: sale.id }), { refund_method: method, lines }, {
+        router.post(route('pos-returns.store', { sale: sale.id }), { refund_method: method, lines, approval_token: token }, {
             preserveScroll: true,
             onSuccess: () => onClose(),
             onError: (errors) => setError(Object.values(errors)[0] as string),
@@ -82,7 +87,7 @@ export default function PosReturnModal({ show, onClose }: { show: boolean; onClo
     };
 
     return (
-        <Modal show={show} onClose={onClose} maxWidth="2xl">
+        <Modal show={show} onClose={() => { approval.cancel(); onClose(); }} maxWidth="2xl">
             <div className="space-y-4 bg-slate-900 p-6 text-slate-100">
                 <div className="flex items-center justify-between">
                     <h2 className="text-xl font-bold">{t.cashRegister.returnTitle}</h2>
@@ -91,6 +96,9 @@ export default function PosReturnModal({ show, onClose }: { show: boolean; onClo
                     </button>
                 </div>
 
+                {approval.prompt}
+                {/* Masqué, pas démonté : le ticket et les quantités survivent à la saisie du PIN. */}
+                <div className={approval.pending ? 'hidden' : 'space-y-4'}>
                 <form onSubmit={find} className="flex gap-2">
                     <label className="flex flex-1 items-center gap-2 rounded-xl border-2 border-amber-300/70 bg-slate-950 px-3 focus-within:border-amber-300">
                         <Search className="size-5 text-slate-400" />
@@ -175,6 +183,7 @@ export default function PosReturnModal({ show, onClose }: { show: boolean; onClo
                         )}
                     </div>
                 )}
+                </div>
             </div>
         </Modal>
     );

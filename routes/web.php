@@ -131,6 +131,15 @@ Route::get('/alertes/desinscription/{user}', \App\Http\Controllers\AlertsUnsubsc
     ->middleware(['signed:relative', 'throttle:20,1'])
     ->name('alerts.unsubscribe');
 
+// ── Écran client de la caisse ────────────────────────────────────────────
+// Hors authentification : c'est une tablette tournée vers le client. Le code court lié à
+// la session de caisse fait office de clé ; le throttle borne qui tenterait d'en deviner.
+Route::get('/ecran', [\App\Http\Controllers\CustomerDisplayController::class, 'show'])->name('customer-display.index');
+Route::get('/ecran/{code}', [\App\Http\Controllers\CustomerDisplayController::class, 'show'])
+    ->where('code', '[A-Za-z0-9]{6}')->name('customer-display.show');
+Route::get('/ecran/{code}/etat', [\App\Http\Controllers\CustomerDisplayController::class, 'state'])
+    ->where('code', '[A-Za-z0-9]{6}')->middleware('throttle:90,1')->name('customer-display.state');
+
 // Route publique pour voir les plans
 Route::get('/plans', [SubscriptionPlanController::class, 'publicIndex'])->name('plans.index');
 
@@ -520,6 +529,10 @@ Route::prefix('{code_user}')
     // Retour depuis la caisse : retrouver le ticket, rembourser en espèces ou en avoir.
     Route::get('caisse/retour', [\App\Http\Controllers\PosReturnController::class, 'lookup'])->name('pos-returns.lookup')->middleware('permission:returns,create');
     Route::post('caisse/retour/{sale}', [\App\Http\Controllers\PosReturnController::class, 'store'])->name('pos-returns.store')->middleware('permission:returns,create');
+    Route::get('caisse/direct', \App\Http\Controllers\LiveRegistersController::class)->name('cash-registers.live')->middleware('permission:cash_register,view');
+    Route::post('caisse/sessions/{session}/ecran', [\App\Http\Controllers\CustomerDisplayController::class, 'code'])->name('customer-display.code')->middleware('permission:cash_register,create');
+    Route::post('caisse/sessions/{session}/ecran/etat', [\App\Http\Controllers\CustomerDisplayController::class, 'push'])->name('customer-display.push')->middleware(['permission:cash_register,create', 'throttle:240,1']);
+    Route::post('caisse/validation', [\App\Http\Controllers\ApprovalController::class, 'store'])->name('approvals.store')->middleware('throttle:6,1');
     Route::post('caisse/attente', [CashRegisterController::class, 'hold'])->name('cash-registers.hold')->middleware('permission:sales,create');
     Route::delete('caisse/attente/{held}', [CashRegisterController::class, 'release'])->name('cash-registers.release')->middleware('permission:sales,create');
 
@@ -672,6 +685,7 @@ Route::prefix('{code_user}')
     Route::get('/profile', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::patch('/profile', [ProfileController::class, 'update'])->name('profile.update');
     Route::delete('/profile', [ProfileController::class, 'destroy'])->name('profile.destroy');
+    Route::put('/profile/code-pin', [\App\Http\Controllers\ApprovalController::class, 'updatePin'])->name('profile.approval-pin');
     Route::post('/locale', [ProfileController::class, 'updateLocale'])->name('locale.update');
 
 });

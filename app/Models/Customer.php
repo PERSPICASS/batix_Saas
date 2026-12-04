@@ -41,6 +41,17 @@ class Customer extends Model
         return round((float) $this->credits()->sum('amount'), 2);
     }
 
+    public function loyaltyMovements(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(LoyaltyMovement::class);
+    }
+
+    /** Le solde de points : la somme de ses mouvements. */
+    public function loyaltyPoints(): int
+    {
+        return (int) $this->loyaltyMovements()->sum('points');
+    }
+
     public function shop(): BelongsTo
     {
         return $this->belongsTo(Shop::class);

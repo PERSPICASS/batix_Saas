@@ -95,7 +95,7 @@ class SalesLinesExport implements FromQuery, WithHeadings, WithMapping, WithColu
             (float) $sale->remaining_amount,
             $item->is_returned ? 'Oui' : 'Non',
             $sale->exchangedSale?->ticket_number,
-            round(min((float) $sale->total, (float) $sale->exchange_credit + (float) $sale->store_credit_used), 2),
+            round(min((float) $sale->total, (float) $sale->exchange_credit + (float) $sale->store_credit_used + (float) $sale->loyalty_amount), 2),
             (float) $sale->store_credit_kept,
         ];
     }

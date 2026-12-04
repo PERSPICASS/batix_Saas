@@ -62,6 +62,8 @@ return [
 
     // Messages spécifiques pour les actions qui ne suivent pas le gabarit générique
     'messages' => [
+        'manager_approval' => ':manager a validé pour :cashier : :action :context',
+        'manager_approved_discount' => 'Remise hors plafond validée par :manager sur la vente :ticket',
         'preorder_batch_created' => 'Pré-commande(s) créée(s) pour : :products',
         'preorder_status_changed' => 'Statut changé : :old → :new',
         'preorder_to_sale' => 'Convertie en vente : :product',
@@ -87,5 +89,12 @@ return [
         'logout' => 'Déconnexion de la plateforme',
         'lock' => "Verrouillage de l'écran",
         'unlock' => "Déverrouillage de l'écran",
+    ],
+
+    'approval_actions' => [
+        'discount' => 'remise au-delà du plafond',
+        'return' => 'remboursement',
+        'cash_out' => 'sortie de caisse',
+        'remove_line' => 'suppression de ligne',
     ],
 ];

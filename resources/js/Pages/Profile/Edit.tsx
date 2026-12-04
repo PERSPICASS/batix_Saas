@@ -4,6 +4,7 @@ import { Head, usePage } from '@inertiajs/react';
 import { User, Shield, Store, CheckCircle, XCircle } from 'lucide-react';
 import DeleteUserForm from './Partials/DeleteUserForm';
 import UpdatePasswordForm from './Partials/UpdatePasswordForm';
+import UpdateApprovalPinForm from './Partials/UpdateApprovalPinForm';
 import UpdateProfileInformationForm from './Partials/UpdateProfileInformationForm';
 import { useLocale } from '@/contexts/LocaleContext';
 
@@ -38,7 +39,8 @@ export default function Edit({
     mustVerifyEmail,
     status,
     country,
-}: PageProps<{ mustVerifyEmail: boolean; status?: string; country: string | null }>) {
+    approvalPin = null,
+}: PageProps<{ mustVerifyEmail: boolean; status?: string; country: string | null; approvalPin?: { has_pin: boolean } | null }>) {
     const { t } = useLocale();
     const { auth } = usePage().props;
     const user = auth.user as unknown as UserWithDetails;
@@ -228,6 +230,15 @@ export default function Edit({
                             <UpdatePasswordForm className="max-w-xl" />
                         </div>
                     </div>
+
+                    {/* Code PIN du gérant : seulement pour qui valide à la caisse. */}
+                    {approvalPin && (
+                        <div className="rounded-2xl border border-gray-200 bg-white shadow-lg dark:border-white/10 dark:bg-white/5">
+                            <div className="p-8">
+                                <UpdateApprovalPinForm hasPin={approvalPin.has_pin} className="max-w-xl" />
+                            </div>
+                        </div>
+                    )}
 
                     {/* Delete Account Form */}
                     {/*

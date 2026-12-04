@@ -89,6 +89,11 @@ class DocumentPdf
             'shop' => $sale->shop,
             'width' => $this->receiptWidthMm($sale),
             'currencySymbol' => get_currency_symbol($sale->shop?->currency),
+            // Le solde n'est montré que si la fidélité est active, ou si la vente a touché
+            // aux points : un client sans programme n'a rien à lire là.
+            'loyaltyBalance' => $sale->customer && ($sale->shop?->loyalty_enabled || $sale->loyalty_points_earned > 0 || $sale->loyalty_points_used > 0)
+                ? $sale->customer->loyaltyPoints()
+                : null,
         ];
     }
 
@@ -144,7 +149,12 @@ class DocumentPdf
         }
 
         // Échange et avoir : une ligne chacun.
-        $height += 12 * collect([$sale->exchanged_sale_id, $sale->exchange_credit > 0, $sale->store_credit_used > 0, $sale->store_credit_kept > 0])->filter()->count();
+        $height += 12 * collect([$sale->exchanged_sale_id, $sale->exchange_credit > 0, $sale->store_credit_used > 0, $sale->store_credit_kept > 0, $sale->loyalty_amount > 0])->filter()->count();
+
+        // Fidélité : points gagnés et solde.
+        if ($sale->customer_id && ($sale->shop?->loyalty_enabled || $sale->loyalty_points_earned > 0)) {
+            $height += 24;
+        }
 
         // Le détail des paiements : une ligne par moyen (au plus large, sans filtrer).
         $height += 12 * $sale->payments->where('kind', 'sale')->count();

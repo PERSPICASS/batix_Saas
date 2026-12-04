@@ -2,7 +2,11 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { showToast } from '@/utils/toast';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Minus, Trash2, CloudOff, RefreshCw, AlertTriangle, Repeat, Search, ScanLine, MapPin, UserRound, X, Banknote, Pause, ListChecks, ArrowUpFromLine, LockKeyhole, Percent, Undo2 } from 'lucide-react';
+import { Plus, Minus, Trash2, CloudOff, RefreshCw, AlertTriangle, Repeat, Search, ScanLine, MapPin, UserRound, X, Banknote, Pause, ListChecks, ArrowUpFromLine, LockKeyhole, Percent, Undo2, MonitorSmartphone, Gift } from 'lucide-react';
+import axios from 'axios';
+import Modal from '@/Components/Modal';
+import CustomerDisplayModal from '@/Components/Pos/CustomerDisplayModal';
+import { useManagerApproval } from '@/hooks/useManagerApproval';
 import Currency, { useShopSettings } from '@/Components/Currency';
 import ProductImage from '@/Components/ProductImage';
 import QuantityInput from '@/Components/QuantityInput';
@@ -15,7 +19,7 @@ import { cacheCatalog, readCatalog } from '@/offline/catalog';
 import { matchesSearch } from '@/utils/search';
 import { discountFromInput, documentTotals } from '@/utils/totals';
 import { formatQuantity, roundQuantity } from '@/utils/quantity';
-import { summarizeMethod } from '@/utils/checkout';
+import { LoyaltyRules, summarizeMethod } from '@/utils/checkout';
 import { findByCode, useBarcodeWedge } from '@/hooks/useBarcodeWedge';
 import {
     CashOutModal, CloseRegisterModal, HeldSale, HeldSalesModal, LastSale, OpenRegisterCard, RegisterOption,
@@ -47,6 +51,7 @@ interface Customer {
     id: number;
     name: string;
     credit_balance: number;
+    loyalty_points?: number;
 }
 
 interface CatalogFields {
@@ -115,9 +120,13 @@ interface Props {
     canReturn?: boolean;
     /** Remise maximale de ce vendeur en % sous le prix catalogue ; null = libre. */
     discountCap?: number | null;
+    /** Ce vendeur fait valider par un gérant (code PIN) remise hors plafond, retour, sortie, ligne supprimée. */
+    needsApproval?: boolean;
+    /** Le barème de fidélité ; null quand la boutique ne l'a pas activée. */
+    loyalty?: LoyaltyRules | null;
 }
 
-type RegisterPanel = 'held' | 'sales' | 'cashOut' | 'close' | 'return' | null;
+type RegisterPanel = 'held' | 'sales' | 'cashOut' | 'close' | 'return' | 'display' | null;
 
 interface CartItem {
     product_id: number;
@@ -154,7 +163,7 @@ function stockTone(tile: Tile): 'out' | 'low' | 'ok' {
     return 'ok';
 }
 
-export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange, registers = [], session = null, heldSales = [], sessionSales, receipt, canReturn = false, discountCap = null }: Props) {
+export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange, registers = [], session = null, heldSales = [], sessionSales, receipt, canReturn = false, discountCap = null, needsApproval = false, loyalty = null }: Props) {
     const { t, locale } = useLocale();
     const route = useRoute();
     const { formatCurrency, currencySymbol } = useShopSettings();
@@ -243,8 +252,25 @@ export default function SalesCreate({ shops, customers, products, categories = [
         });
     };
 
-    const removeFromCart = (productId: number) => {
-        setCart((current) => current.filter((item) => item.product_id !== productId));
+    // La validation par le gérant (remise hors plafond, ligne supprimée) : saisie du PIN
+    // dans une fenêtre de la caisse.
+    const approval = useManagerApproval(needsApproval, Number(activeShop?.id ?? shops[0]?.id ?? 0));
+
+    // Retirer un article du ticket : pour un caissier, le gérant valide. Sans quoi un
+    // article encaissé en espèces pouvait disparaître du ticket avant validation.
+    const removeFromCart = async (productId: number) => {
+        const item = cart.find((i) => i.product_id === productId);
+        if (!item) return;
+        const token = await approval.request('remove_line', item.product_name);
+        if (token === undefined) return;
+        setCart((current) => current.filter((i) => i.product_id !== productId));
+    };
+
+    const clearCart = async () => {
+        if (cart.length === 0) return;
+        const token = await approval.request('remove_line', t.cashRegister.wholeTicket(cart.length));
+        if (token === undefined) return;
+        setCart([]);
     };
 
     // Les boutons + et − : descendre à zéro retire la ligne.
@@ -358,7 +384,12 @@ export default function SalesCreate({ shops, customers, products, categories = [
         }
     };
 
-    const openCheckout = () => {
+    // Une remise au-delà du plafond passe si le gérant l'a validée. Le jeton tombe dès
+    // que le ticket change : le gérant a validé CE ticket, pas le suivant.
+    const [discountToken, setDiscountToken] = useState<string | null>(null);
+    useEffect(() => { setDiscountToken(null); }, [cart, discountInput, discountMode]);
+
+    const openCheckout = async () => {
         if (cart.length === 0) {
             showToast('warning', t.sales.form.addProductValidation);
             return;
@@ -367,9 +398,13 @@ export default function SalesCreate({ shops, customers, products, categories = [
             showToast('warning', t.sales.form.invalidQuantity);
             return;
         }
-        if (overCap) {
-            showToast('warning', t.cashRegister.overCap(capLabel));
-            return;
+        if (overCap && !discountToken) {
+            const token = await approval.request('discount', formatCurrency(totals.total));
+            if (!token) {
+                if (token === null) showToast('warning', t.cashRegister.overCap(capLabel));
+                return;
+            }
+            setDiscountToken(token);
         }
         clearErrors();
         setCheckoutOpen(true);
@@ -381,14 +416,14 @@ export default function SalesCreate({ shops, customers, products, categories = [
         unit_price: item.unit_price, // le prix négocié
     }));
 
-    const onValidate = ({ settlement, keptAsCredit, dueDate }: CheckoutResult) => {
+    const onValidate = ({ settlement, keptAsCredit, dueDate, loyaltyPoints }: CheckoutResult) => {
         const amountPaid = settlement.money.reduce((sum, l) => sum + l.amount, 0);
         const paymentMethod = summarizeMethod(settlement.money, settlement.remaining);
 
         // Un échange ou un avoir s'appuient sur l'état du serveur (retours, solde) : hors
         // ligne, on refuse franchement plutôt que de mettre en file une vente incohérente.
-        if (offline && (exchange || settlement.storeCredit > 0)) {
-            showToast('error', exchange ? t.sales.exchange.offline : t.sales.storeCredit.offline);
+        if (offline && (exchange || settlement.storeCredit > 0 || loyaltyPoints > 0)) {
+            showToast('error', exchange ? t.sales.exchange.offline : loyaltyPoints > 0 ? t.cashRegister.pointsOffline : t.sales.storeCredit.offline);
             return;
         }
 
@@ -409,6 +444,8 @@ export default function SalesCreate({ shops, customers, products, categories = [
             credit_due_date: settlement.remaining > 0 ? dueDate : '',
             store_credit_used: settlement.storeCredit,
             store_credit_kept: keptAsCredit,
+            loyalty_points_used: loyaltyPoints,
+            approval_token: discountToken,
             // La caisse reste à l'écran après la vente (SaleController::afterSale).
             pos: true,
             lines: exchange
@@ -418,6 +455,8 @@ export default function SalesCreate({ shops, customers, products, categories = [
 
         post(exchange ? route('sales.exchange', { sale: exchange.sale_id }) : route('sales.store'), {
             preserveScroll: true,
+            // Le jeton a servi (ou été refusé) : une nouvelle tentative redemande le PIN.
+            onError: () => setDiscountToken(null),
         });
     };
 
@@ -553,6 +592,33 @@ export default function SalesCreate({ shops, customers, products, categories = [
     // Encaisser passait sous les boutons flottants.
     const panelHeight = sessionHere || heldSales.length > 0 ? 'lg:h-[calc(100vh-18.5rem)]' : 'lg:h-[calc(100vh-13.5rem)]';
 
+    // L'écran client : la caisse pousse ce que voit le client à chaque changement
+    // (CustomerDisplayController), l'écran le relit seul.
+    const [displayCode, setDisplayCode] = useState<string | null>(session?.display_code ?? null);
+    useEffect(() => {
+        if (!displayCode || !session || !sessionHere) return;
+        const state = doneSale
+            ? {
+                  status: 'paid', lines: [], total: doneSale.total,
+                  change: doneSale.change, points_earned: doneSale.loyalty_points_earned ?? 0,
+              }
+            : cart.length === 0
+              ? { status: 'idle', lines: [], total: 0 }
+              : {
+                    status: 'cart',
+                    lines: cart.map((i) => ({
+                        name: i.product_name, quantity: i.quantity, unit: i.unit ?? null,
+                        unit_price: i.unit_price, list_price: i.list_price > i.unit_price ? i.list_price : null, total: i.subtotal,
+                    })),
+                    subtotal: totals.subtotal, discount: totals.discount, total: totals.total,
+                };
+        const timer = setTimeout(() => {
+            axios.post(route('customer-display.push', { session: session.id }), state).catch(() => undefined);
+        }, 300);
+        return () => clearTimeout(timer);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [displayCode, cart, totals, doneSale, sessionHere]);
+
     const serverError = (Object.values(errors) as string[])[0] ?? null;
     const filteredCustomers = customers.filter((c) => matchesSearch(customerSearch, [c.name]));
 
@@ -663,6 +729,10 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                         {t.cashRegister.returnButton}
                                     </button>
                                 )}
+                                <button type="button" onClick={() => setPanel('display')} className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-2 text-sm hover:bg-white/10 ${displayCode ? 'border-emerald-400/40 text-emerald-300' : 'border-white/15 text-slate-200'}`}>
+                                    <MonitorSmartphone className="size-4" />
+                                    {t.cashRegister.customerDisplay}
+                                </button>
                                 <button type="button" onClick={openSessionSales} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-200 hover:bg-white/10">
                                     <ListChecks className="size-4" />
                                     {t.cashRegister.sessionSales}
@@ -797,7 +867,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                             <span className="ml-1 text-sm font-normal text-slate-400">· {itemCount ? t.sales.pos.items(itemCount) : t.sales.pos.noItem}</span>
                         </p>
                         {itemCount > 0 && (
-                            <button type="button" onClick={() => setCart([])} className="text-sm text-slate-400 hover:text-white">
+                            <button type="button" onClick={clearCart} className="text-sm text-slate-400 hover:text-white">
                                 {t.sales.pos.clear}
                             </button>
                         )}
@@ -813,6 +883,12 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                     {selectedCustomer.credit_balance > 0 && (
                                         <span className="shrink-0 rounded-full bg-emerald-400/15 px-2 py-0.5 text-xs text-emerald-300">
                                             {t.sales.storeCredit.available(formatCurrency(selectedCustomer.credit_balance))}
+                                        </span>
+                                    )}
+                                    {loyalty && (selectedCustomer.loyalty_points ?? 0) > 0 && (
+                                        <span className="inline-flex shrink-0 items-center gap-1 rounded-full bg-amber-300/15 px-2 py-0.5 text-xs text-amber-300">
+                                            <Gift className="size-3" />
+                                            {t.cashRegister.pointsShort(selectedCustomer.loyalty_points ?? 0)}
                                         </span>
                                     )}
                                 </span>
@@ -852,7 +928,10 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                             className="flex w-full items-center justify-between rounded-lg px-3 py-2 text-left text-sm text-slate-200 hover:bg-white/10"
                                         >
                                             <span>{c.name}</span>
-                                            {c.credit_balance > 0 && <span className="text-xs text-emerald-300">{formatCurrency(c.credit_balance)}</span>}
+                                            <span className="flex gap-2">
+                                                {loyalty && (c.loyalty_points ?? 0) > 0 && <span className="text-xs text-amber-300">{t.cashRegister.pointsShort(c.loyalty_points ?? 0)}</span>}
+                                                {c.credit_balance > 0 && <span className="text-xs text-emerald-300">{formatCurrency(c.credit_balance)}</span>}
+                                            </span>
                                         </button>
                                     ))}
                                 </div>
@@ -1003,6 +1082,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                         {overCap && !cart.some(lineOverCap) && (
                             <p className="text-xs text-rose-300">{t.cashRegister.overCap(capLabel)}</p>
                         )}
+                        {overCap && <p className="text-xs text-amber-300">{discountToken ? t.cashRegister.discountApproved : t.cashRegister.needsManager}</p>}
                         {totals.discount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-400">
                                 <span />
@@ -1055,6 +1135,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                 exchangeCredit={exchangeCredit}
                 initialCash={preorder?.deposit_amount ?? 0}
                 customer={selectedCustomer}
+                loyalty={loyalty}
                 isExchange={!!exchange}
                 offline={offline}
                 processing={processing}
@@ -1062,7 +1143,12 @@ export default function SalesCreate({ shops, customers, products, categories = [
                 onValidate={onValidate}
             />
 
-            <PosReturnModal show={panel === 'return'} onClose={() => setPanel(null)} />
+            <PosReturnModal show={panel === 'return'} onClose={() => setPanel(null)} needsApproval={needsApproval} shopId={shopId} />
+
+            {/* La saisie du PIN pour la caisse elle-même (remise, ligne supprimée). */}
+            <Modal show={approval.pending && panel === null} onClose={approval.cancel} maxWidth="sm">
+                <div className="bg-slate-900 p-6">{approval.prompt}</div>
+            </Modal>
 
             <SaleDoneModal sale={doneSale} onClose={nextCustomer} onPrint={() => doneSale && printSale(doneSale.id)} />
 
@@ -1077,7 +1163,8 @@ export default function SalesCreate({ shops, customers, products, categories = [
             {session && sessionHere && (
                 <>
                     <SessionSalesModal show={panel === 'sales'} onClose={() => setPanel(null)} sales={sessionSales} session={session} />
-                    <CashOutModal show={panel === 'cashOut'} onClose={() => setPanel(null)} session={session} />
+                    <CashOutModal show={panel === 'cashOut'} onClose={() => setPanel(null)} session={session} needsApproval={needsApproval} />
+                    <CustomerDisplayModal show={panel === 'display'} onClose={() => setPanel(null)} sessionId={session.id} code={displayCode} onCode={setDisplayCode} />
                     <CloseRegisterModal show={panel === 'close'} onClose={() => setPanel(null)} session={session} />
                 </>
             )}

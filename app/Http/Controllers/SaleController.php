@@ -17,6 +17,8 @@ use App\Models\Sale;
 use App\Models\SaleItem;
 use App\Models\SaleReturn;
 use App\Services\ActivityLogger;
+use App\Services\LoyaltyService;
+use App\Services\ManagerApproval;
 use App\Services\SaleCreationService;
 use App\Services\SaleExchangeService;
 use App\Services\SaleReturnService;
@@ -189,10 +191,16 @@ class SaleController extends Controller
         // (3 MB of HTML for 3 000 products), a heavy load on a mobile connection.
         // Le solde d'avoir de chaque client : la caisse propose de l'utiliser dès qu'on
         // choisit un client qui en a.
+        // Et son solde de points de fidélité.
         $customers = Customer::where('shop_id', $activeShopId)
             ->withSum('credits as credit_balance', 'amount')
+            ->withSum('loyaltyMovements as loyalty_points', 'points')
             ->get(['id', 'name'])
-            ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'credit_balance' => round((float) $c->credit_balance, 2)]);
+            ->map(fn ($c) => [
+                'id' => $c->id, 'name' => $c->name,
+                'credit_balance' => round((float) $c->credit_balance, 2),
+                'loyalty_points' => (int) $c->loyalty_points,
+            ]);
 
         $posColumns = ['id', 'parent_id', 'name', 'sku', 'barcode', 'category_id', 'image', 'selling_price', 'tax_rate', 'stock_quantity', 'track_stock', 'min_stock_alert', 'unit', 'has_variations'];
 
@@ -253,6 +261,16 @@ class SaleController extends Controller
             'discountCap' => ($capShop = \App\Models\Shop::find($activeShopId))?->max_cashier_discount !== null
                 && !Auth::user()->isAccountAdmin() && Auth::user()->role !== 'manager'
                 ? (float) $capShop->max_cashier_discount : null,
+            // Une remise au-delà du plafond, un retour, une sortie de caisse, une ligne
+            // supprimée : validés par un gérant (code PIN) pour ce vendeur.
+            'needsApproval' => ManagerApproval::needed(Auth::user()),
+            'loyalty' => ($loyaltyShop = \App\Models\Shop::find($activeShopId))?->loyalty_enabled
+                ? [
+                    'earn_per' => (float) $loyaltyShop->loyalty_earn_per,
+                    'point_value' => (float) $loyaltyShop->loyalty_point_value,
+                    'min_redeem' => (int) $loyaltyShop->loyalty_min_redeem,
+                ]
+                : null,
             'receipt' => ($receiptShop = \App\Models\Shop::find($activeShopId))
                 ? ['width' => $receiptShop->receipt_width ?? 80, 'auto_print' => $receiptShop->receipt_auto_print ?? true]
                 : ['width' => 80, 'auto_print' => true],
@@ -279,13 +297,14 @@ class SaleController extends Controller
             'items.*.unit_price' => 'required|numeric|min:0',
             'preorder_id'        => 'nullable|exists:preorders,id',
             'store_credit_used'  => 'nullable|numeric|min:0',
+            'loyalty_points_used' => 'nullable|integer|min:0',
         ]);
 
         $shop = Auth::user()->accessibleShopsQuery()->findOrFail($validated['shop_id']);
         $this->requireOpenSession($shop->id);
         // Le prix d'une pré-commande a été négocié en amont : pas de plafond à la caisse.
         if (empty($validated['preorder_id'])) {
-            $this->enforceDiscountCap($shop, $validated['items'], (float) ($validated['discount_amount'] ?? 0));
+            $validated['discount_approved_by'] = $this->enforceDiscountCap($shop, $validated['items'], (float) ($validated['discount_amount'] ?? 0));
         }
         $preorderId = $validated['preorder_id'] ?? null;
         unset($validated['preorder_id']);
@@ -294,6 +313,7 @@ class SaleController extends Controller
         $sale = SaleCreationService::create($validated, $shop);
 
         ActivityLogger::created($sale, $sale->ticket_number);
+        $this->logDiscountApproval($sale);
 
         if ($preorderId) {
             $preorder = Preorder::where('shop_id', $shop->id)->find($preorderId);
@@ -336,6 +356,7 @@ class SaleController extends Controller
                     'change' => (float) $sale->change_amount,
                     'remaining' => (float) $sale->remaining_amount,
                     'store_credit_kept' => (float) $sale->store_credit_kept,
+                    'loyalty_points_earned' => (int) $sale->loyalty_points_earned,
                 ]);
         }
 
@@ -356,12 +377,15 @@ class SaleController extends Controller
      *
      * @param  array<int, array{product_id: int, quantity: float, unit_price: float}>  $items
      */
-    private function enforceDiscountCap(\App\Models\Shop $shop, array $items, float $globalDiscount): void
+    /**
+     * @return int|null le gérant qui a validé une remise au-delà du plafond, s'il en a fallu un
+     */
+    private function enforceDiscountCap(\App\Models\Shop $shop, array $items, float $globalDiscount): ?int
     {
         $user = Auth::user();
         $cap = $shop->max_cashier_discount;
-        if ($cap === null || $user->isAccountAdmin() || $user->role === 'manager') {
-            return;
+        if ($cap === null || !ManagerApproval::needed($user)) {
+            return null;
         }
 
         $cap = (float) $cap;
@@ -387,8 +411,26 @@ class SaleController extends Controller
             $errors['discount_amount'] = "Remise totale supérieure à {$this->percent($cap)} % : seul un gérant peut l'accorder.";
         }
 
-        if ($errors) {
-            throw ValidationException::withMessages($errors);
+        if (!$errors) {
+            return null;
+        }
+
+        // Le gérant a tapé son code sur la caisse : la remise passe, à son nom.
+        $approverId = ManagerApproval::consume(request()->input('approval_token'), $user, $shop->id, 'discount');
+        if ($approverId !== null) {
+            return $approverId;
+        }
+
+        throw ValidationException::withMessages($errors);
+    }
+
+    private function logDiscountApproval(Sale $sale): void
+    {
+        if ($sale->discount_approved_by) {
+            ActivityLogger::message('update', 'manager_approved_discount', [
+                'ticket' => $sale->ticket_number,
+                'manager' => \App\Models\User::find($sale->discount_approved_by)?->name,
+            ], $sale);
         }
     }
 
@@ -440,6 +482,7 @@ class SaleController extends Controller
             'items.*.unit_price'    => 'required|numeric|min:0',
             'store_credit_used'     => 'nullable|numeric|min:0',
             'store_credit_kept'     => 'nullable|numeric|min:0',
+            'loyalty_points_used'   => 'nullable|integer|min:0',
             'lines'                 => 'required|array|min:1',
             'lines.*.sale_item_id'  => 'required|integer',
             'lines.*.quantity'      => 'required|numeric|gt:0',
@@ -448,7 +491,7 @@ class SaleController extends Controller
 
         $shop = $user->accessibleShopsQuery()->findOrFail($validated['shop_id']);
         $this->requireOpenSession($shop->id);
-        $this->enforceDiscountCap($shop, $validated['items'], (float) ($validated['discount_amount'] ?? 0));
+        $validated['discount_approved_by'] = $this->enforceDiscountCap($shop, $validated['items'], (float) ($validated['discount_amount'] ?? 0));
         $lines = $validated['lines'];
         unset($validated['lines']);
         $validated['user_id'] = $user->id;
@@ -456,6 +499,7 @@ class SaleController extends Controller
         $newSale = SaleExchangeService::exchange($sale, $lines, $validated, $shop, $user);
 
         ActivityLogger::created($newSale, $newSale->ticket_number);
+        $this->logDiscountApproval($newSale);
 
         return $this->afterSale($newSale, "Échange enregistré : la vente {$sale->ticket_number} a été reprise.");
     }
@@ -561,6 +605,8 @@ class SaleController extends Controller
                     ? $sale->notes . "\n[Paiement crédit " . now()->format('d/m/Y') . ": " . number_format($validated['payment_amount'], 0, ',', ' ') . " via " . $validated['payment_method'] . "]"
                     : "[Paiement crédit " . now()->format('d/m/Y') . ": " . number_format($validated['payment_amount'], 0, ',', ' ') . " via " . $validated['payment_method'] . "]",
             ]);
+
+            LoyaltyService::sync($sale, 'Paiement du crédit');
 
             return ['newRemaining' => $newRemaining];
         });
@@ -691,6 +737,10 @@ class SaleController extends Controller
 
             $sale->update(['status' => 'cancelled']);
 
+            // Les points dépensés reviennent au client, ceux gagnés lui sont retirés.
+            LoyaltyService::refundRedeem($sale);
+            LoyaltyService::sync($sale, 'Annulation');
+
             return null;
         });
 
@@ -755,9 +805,16 @@ class SaleController extends Controller
                 }
             }
 
+            // Les points rendus au client à l'annulation sont dépensés à nouveau.
+            if ($loyaltyError = LoyaltyService::restoreBlocker($sale)) {
+                $errors[] = $loyaltyError;
+            }
+
             if (!empty($errors)) {
                 return implode(' ', $errors);
             }
+
+            LoyaltyService::redebitOnRestore($sale);
 
             if ($creditUsed > 0 && $sale->customer_id) {
                 CustomerCredit::create([
@@ -781,6 +838,7 @@ class SaleController extends Controller
             // Une vente à crédit retrouve son statut d'impayée : la passer en
             // « completed » laissait croire qu'elle était soldée.
             $sale->update(['status' => $sale->remaining_amount > 0 ? 'pending' : 'completed']);
+            LoyaltyService::sync($sale, 'Réactivation');
 
             return null;
         });

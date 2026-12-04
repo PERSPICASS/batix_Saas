@@ -168,7 +168,7 @@
     {{-- Comment la vente a été réglée. `amount_paid` additionne l'argent remis et les avoirs :
          l'afficher tel quel, puis l'avoir en négatif, laissait croire qu'on retirait l'avoir
          de ce que le client avait payé. --}}
-    @php($cashPaid = max(0, (float) $sale->amount_paid - (float) $sale->exchange_credit - (float) $sale->store_credit_used))
+    @php($cashPaid = max(0, (float) $sale->amount_paid - (float) $sale->exchange_credit - (float) $sale->store_credit_used - (float) $sale->loyalty_amount))
     @if ($sale->exchange_credit > 0)
         <tr>
             <td>{{ __('documents.exchange_credit') }}</td>
@@ -179,6 +179,12 @@
         <tr>
             <td>{{ __('documents.store_credit_used') }}</td>
             <td class="right">{{ number_format($sale->store_credit_used, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+        </tr>
+    @endif
+    @if ($sale->loyalty_amount > 0)
+        <tr>
+            <td>{{ __('documents.loyalty_used', ['points' => number_format($sale->loyalty_points_used, 0, ',', ' ')]) }}</td>
+            <td class="right">{{ number_format($sale->loyalty_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     <tr>
@@ -222,6 +228,19 @@
                 <td class="right">{{ $sale->credit_due_date->format('d/m/Y') }}</td>
             </tr>
         @endif
+    @endif
+    {{-- Les points de fidélité : ce que la vente a rapporté, et le solde du client. --}}
+    @if (($loyaltyBalance ?? null) !== null)
+        @if ($sale->loyalty_points_earned > 0)
+            <tr>
+                <td>{{ __('documents.loyalty_earned') }}</td>
+                <td class="right">+{{ number_format($sale->loyalty_points_earned, 0, ',', ' ') }}</td>
+            </tr>
+        @endif
+        <tr>
+            <td>{{ __('documents.loyalty_balance') }}</td>
+            <td class="right">{{ number_format($loyaltyBalance, 0, ',', ' ') }} pts</td>
+        </tr>
     @endif
 </table>
 
