@@ -2,6 +2,11 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Category;
+use App\Models\CashRegister;
+use App\Models\HeldSale;
+use App\Models\RegisterSession;
+use App\Support\PaymentMethod;
 use App\Rules\QuantityForProduct;
 use App\Support\Unit;
 use App\Exports\SalesLinesExport;
@@ -21,6 +26,7 @@ use App\Services\DocumentPdf;
 use App\Services\StockMovementService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -187,7 +193,7 @@ class SaleController extends Controller
             ->get(['id', 'name'])
             ->map(fn ($c) => ['id' => $c->id, 'name' => $c->name, 'credit_balance' => round((float) $c->credit_balance, 2)]);
 
-        $posColumns = ['id', 'parent_id', 'name', 'sku', 'image', 'selling_price', 'tax_rate', 'stock_quantity', 'unit', 'has_variations'];
+        $posColumns = ['id', 'parent_id', 'name', 'sku', 'barcode', 'category_id', 'image', 'selling_price', 'tax_rate', 'stock_quantity', 'track_stock', 'min_stock_alert', 'unit', 'has_variations'];
 
         $products = Product::where('shop_id', $activeShopId)
             ->where('is_active', true)
@@ -216,8 +222,34 @@ class SaleController extends Controller
             'shops' => $shops,
             'customers' => $customers,
             'products' => $products,
+            // Les pastilles de la caisse : seulement les catégories qui ont un produit en vente.
+            'categories' => Category::visibleTo(Auth::user())
+                ->whereIn('id', $products->pluck('category_id')->filter()->unique())
+                ->orderBy('order')->orderBy('name')
+                ->get(['id', 'name']),
             'preorder' => $preorder,
+            'registers' => CashRegister::where('shop_id', $activeShopId)->where('is_active', true)
+                ->with('openSession:id,cash_register_id,opened_by_name,opened_at')
+                ->orderBy('name')->get(['id', 'name'])
+                ->map(fn ($r) => [
+                    'id' => $r->id,
+                    'name' => $r->name,
+                    'open_by' => $r->openSession?->opened_by_name,
+                ]),
+            'session' => ($session = RegisterSession::openFor(Auth::user()))
+                ? app(CashRegisterController::class)->summary($session->load('register:id,name'))
+                : null,
+            'heldSales' => HeldSale::where('shop_id', $activeShopId)->latest()
+                ->get(['id', 'label', 'total', 'customer_id', 'cart', 'user_id', 'created_at']),
+            // Chargé à la demande (« Ventes de la session ») : pas à chaque ouverture.
+            'sessionSales' => Inertia::optional(fn () => $session
+                ? $session->sales()->with('payments:id,sale_id,method,amount')->latest()
+                    ->get(['id', 'ticket_number', 'total', 'status', 'payment_method', 'remaining_amount', 'created_at'])
+                : []),
             'exchange' => $request->filled('exchange') ? $this->exchangePreview($request, (int) $activeShopId) : null,
+            'receipt' => ($receiptShop = \App\Models\Shop::find($activeShopId))
+                ? ['width' => $receiptShop->receipt_width ?? 80, 'auto_print' => $receiptShop->receipt_auto_print ?? true]
+                : ['width' => 80, 'auto_print' => true],
         ]);
     }
 
@@ -226,7 +258,10 @@ class SaleController extends Controller
         $validated = $request->validate([
             'shop_id'            => 'required|exists:shops,id',
             'customer_id'        => 'nullable|exists:customers,id',
-            'payment_method'     => 'required|in:cash,card,transfer,check,mobile,multiple,credit',
+            'payment_method'     => ['required', PaymentMethod::saleRule()],
+            'payments'           => 'nullable|array|max:10',
+            'payments.*.method'  => ['required', PaymentMethod::moneyRule()],
+            'payments.*.amount'  => 'required|numeric|gt:0',
             'amount_paid'        => 'required|numeric|min:0',
             'discount_amount'    => 'nullable|numeric|min:0',
             'credit_due_date'    => 'nullable|date|after_or_equal:today',
@@ -240,6 +275,7 @@ class SaleController extends Controller
         ]);
 
         $shop = Auth::user()->accessibleShopsQuery()->findOrFail($validated['shop_id']);
+        $this->requireOpenSession($shop->id);
         $preorderId = $validated['preorder_id'] ?? null;
         unset($validated['preorder_id']);
         $validated['user_id'] = Auth::id();
@@ -267,11 +303,50 @@ class SaleController extends Controller
             ? "Vente à crédit enregistrée. Reste à payer : " . number_format($sale->remaining_amount, 0, ',', ' ') . " FCFA"
             : 'Vente enregistrée avec succès.';
 
+        return $this->afterSale($sale, $msg);
+    }
+
+    /**
+     * Depuis la caisse, on y reste : la vente revient en `lastSale` (monnaie à rendre,
+     * ticket à imprimer) et l'écran est prêt pour le client suivant. Ailleurs, la fiche
+     * de la vente s'ouvre et s'imprime, comme avant.
+     */
+    private function afterSale(Sale $sale, string $msg): RedirectResponse
+    {
+        $codeUser = request()->route('code_user');
+
+        if (request()->boolean('pos')) {
+            return redirect()->route('sales.create', ['code_user' => $codeUser])
+                ->with('success', $msg)
+                ->with('lastSale', [
+                    'id' => $sale->id,
+                    'ticket_number' => $sale->ticket_number,
+                    'total' => (float) $sale->total,
+                    'change' => (float) $sale->change_amount,
+                    'remaining' => (float) $sale->remaining_amount,
+                    'store_credit_kept' => (float) $sale->store_credit_kept,
+                ]);
+        }
+
         return redirect()->route('sales.show', [
-            'code_user' => request()->route('code_user'),
+            'code_user' => $codeUser,
             'sale' => $sale->id,
-            'print' => '1'
+            'print' => '1',
         ])->with('success', $msg);
+    }
+
+    /**
+     * Encaisser au comptoir exige une caisse ouverte : la clôture doit pouvoir tout
+     * compter. Les ventes hors ligne déjà encaissées, l'API et l'appli mobile ne passent
+     * pas par ici et ne sont jamais refusées pour cette raison.
+     */
+    private function requireOpenSession(int $shopId): void
+    {
+        if (!RegisterSession::coveringFor(Auth::id(), $shopId)) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'register_session' => "Ouvrez la caisse avant d'encaisser.",
+            ]);
+        }
     }
 
     /**
@@ -288,7 +363,10 @@ class SaleController extends Controller
         $validated = $request->validate([
             'shop_id'               => 'required|exists:shops,id',
             'customer_id'           => 'nullable|exists:customers,id',
-            'payment_method'        => 'required|in:cash,card,transfer,check,mobile,multiple,credit',
+            'payment_method'        => ['required', PaymentMethod::saleRule()],
+            'payments'              => 'nullable|array|max:10',
+            'payments.*.method'     => ['required', PaymentMethod::moneyRule()],
+            'payments.*.amount'     => 'required|numeric|gt:0',
             'amount_paid'           => 'required|numeric|min:0',
             'discount_amount'       => 'nullable|numeric|min:0',
             'credit_due_date'       => 'nullable|date|after_or_equal:today',
@@ -306,6 +384,7 @@ class SaleController extends Controller
         ]);
 
         $shop = $user->accessibleShopsQuery()->findOrFail($validated['shop_id']);
+        $this->requireOpenSession($shop->id);
         $lines = $validated['lines'];
         unset($validated['lines']);
         $validated['user_id'] = $user->id;
@@ -314,11 +393,7 @@ class SaleController extends Controller
 
         ActivityLogger::created($newSale, $newSale->ticket_number);
 
-        return redirect()->route('sales.show', [
-            'code_user' => $code_user,
-            'sale' => $newSale->id,
-            'print' => '1',
-        ])->with('success', "Échange enregistré : la vente {$sale->ticket_number} a été reprise.");
+        return $this->afterSale($newSale, "Échange enregistré : la vente {$sale->ticket_number} a été reprise.");
     }
 
     /**
@@ -381,7 +456,7 @@ class SaleController extends Controller
 
         $validated = $request->validate([
             'payment_amount'  => 'required|numeric|min:0.01',
-            'payment_method'  => 'required|in:cash,card,transfer,check,mobile',
+            'payment_method'  => ['required', PaymentMethod::moneyRule()],
             'notes'           => 'nullable|string',
         ]);
 
@@ -405,6 +480,14 @@ class SaleController extends Controller
             }
 
             $newRemaining = round($sale->remaining_amount - $validated['payment_amount'], 2);
+
+            $sale->payments()->create([
+                'shop_id' => $sale->shop_id,
+                'user_id' => Auth::id(),
+                'method'  => $validated['payment_method'],
+                'amount'  => $validated['payment_amount'],
+                'kind'    => 'credit_repayment',
+            ]);
 
             $sale->update([
                 'amount_paid'      => $sale->amount_paid + $validated['payment_amount'],
@@ -438,6 +521,7 @@ class SaleController extends Controller
         $sale->load([
             'shop', 'user', 'customer', 'items.product.parent', 'items.returns', 'returns',
             'exchangedSale:id,ticket_number', 'replacementSales:id,exchanged_sale_id,ticket_number',
+            'payments:id,sale_id,method,amount,kind,created_at',
         ]);
 
         // Enrichir le product_name des anciens items de déclinaisons qui ne l'ont pas encore
@@ -468,6 +552,16 @@ class SaleController extends Controller
         }
 
         return $pdf->forSale($sale)->stream("Ticket-{$sale->ticket_number}.pdf");
+    }
+
+    /** Le ticket en page HTML, que la caisse imprime dans un cadre caché. */
+    public function receipt(string $code_user, Sale $sale, DocumentPdf $pdf)
+    {
+        if (!Auth::user()->accessibleShopsQuery()->where('id', $sale->shop_id)->exists()) {
+            abort(403);
+        }
+
+        return response($pdf->ticketHtml($sale));
     }
 
     public function destroy(string $code_user, Sale $sale)

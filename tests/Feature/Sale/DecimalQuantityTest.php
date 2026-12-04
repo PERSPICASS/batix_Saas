@@ -51,6 +51,7 @@ class DecimalQuantityTest extends TestCase
 
     private function sell(array $items)
     {
+        $this->atRegister($this->owner, $this->shop->id);
         return $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id,
             'payment_method' => 'cash',

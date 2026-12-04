@@ -54,6 +54,7 @@ class SaleExchangeTest extends TestCase
 
     private function sell(Product $product, array $attrs = []): Sale
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post($this->url('ventes'), array_merge([
             'shop_id' => $this->shop->id, 'payment_method' => 'cash',
             'amount_paid' => (float) $product->selling_price,
@@ -65,6 +66,7 @@ class SaleExchangeTest extends TestCase
 
     private function exchange(Sale $original, Product $for, array $attrs = [])
     {
+        $this->atRegister($this->owner, $this->shop->id);
         return $this->actingAs($this->owner)->post($this->url("ventes/{$original->id}/echange"), array_merge([
             'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => 0,
             'items' => [['product_id' => $for->id, 'quantity' => 1, 'unit_price' => (float) $for->selling_price]],
@@ -182,6 +184,7 @@ class SaleExchangeTest extends TestCase
 
     public function test_credit_cannot_exceed_the_balance(): void
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post($this->url('ventes'), [
             'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => 0,
             'customer_id' => $this->customer->id, 'store_credit_used' => 6000,

@@ -5,7 +5,7 @@ import React from 'react';
 import { useRoute } from '@/utils/route';
 import { useReadOnlyAccount } from '@/Components/ReadOnlyAccountGuard';
 import { usePage } from '@inertiajs/react';
-import { Warehouse, Package, AlertTriangle, Plus, ArrowRight, Pencil, Trash2, ArrowUpRight, ArrowDownLeft, Upload, Download, X, CheckCircle, AlertCircle, TrendingUp, Search } from 'lucide-react';
+import { Warehouse, Package, AlertTriangle, Plus, ArrowRight, Pencil, Trash2, ArrowUpRight, ArrowDownLeft, Upload, Download, X, CheckCircle, AlertCircle, TrendingUp } from 'lucide-react';
 import { useRef, useState, useEffect } from 'react';
 import ProductImage from '@/Components/ProductImage';
 import ConfirmDeleteModal from '@/Components/ConfirmDeleteModal';
@@ -13,6 +13,7 @@ import { useLocale } from '@/contexts/LocaleContext';
 import InputError from '@/Components/InputError';
 import { useShopSettings } from '@/Components/Currency';
 import QuantityInput from '@/Components/QuantityInput';
+import SearchInput from '@/Components/SearchInput';
 import ShopToDepotTransferModal, { ShopProductForDepot } from '@/Components/ShopToDepotTransferModal';
 
 interface DepotProductItem {
@@ -455,24 +456,13 @@ export default function Show({ depot, products, recentTransfers, stats, otherDep
                             )}
                         </div>
                         {(products.total > 0 || search) && (
-                            <div className="relative w-full sm:w-64">
-                                <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-500 dark:text-slate-400" />
-                                <input
-                                    type="text"
-                                    value={search}
-                                    onChange={e => setSearch(e.target.value)}
-                                    placeholder="Nom, SKU..."
-                                    className="w-full rounded-lg border border-slate-300 bg-white py-2 pl-9 pr-8 text-sm dark:border-white/15 dark:bg-slate-800 dark:text-white focus:border-amber-300 focus:outline-none"
-                                />
-                                {search && (
-                                    <button
-                                        onClick={() => setSearch('')}
-                                        className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-0.5 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200"
-                                    >
-                                        <X className="size-3.5" />
-                                    </button>
-                                )}
-                            </div>
+                            <SearchInput
+                                value={search}
+                                onChange={setSearch}
+                                placeholder="Nom, SKU..."
+                                className="w-full sm:w-64"
+                                inputClassName="border-slate-300 bg-white dark:border-white/15 dark:bg-slate-800 dark:text-white focus:border-amber-300"
+                            />
                         )}
                     </div>
 

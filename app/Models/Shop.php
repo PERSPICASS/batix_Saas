@@ -31,6 +31,8 @@ class Shop extends Model
         'default_tax_rate',
         'invoice_prefix',
         'invoice_footer',
+        'receipt_width',
+        'receipt_auto_print',
         'is_active',
         'fne_enabled',
         'fne_environment',
@@ -55,6 +57,8 @@ class Shop extends Model
         'fne_enabled' => 'boolean',
         'fne_api_key' => 'encrypted',
         'fne_sticker_warning' => 'boolean',
+        'receipt_width' => 'integer',
+        'receipt_auto_print' => 'boolean',
     ];
 
     protected static function boot()
@@ -65,6 +69,11 @@ class Shop extends Model
             if (empty($shop->slug)) {
                 $shop->slug = Str::slug($shop->name);
             }
+        });
+
+        // Encaisser exige une session de caisse : une boutique neuve doit avoir sa caisse.
+        static::created(function ($shop) {
+            $shop->cashRegisters()->create(['name' => 'Caisse 1']);
         });
     }
 
@@ -226,6 +235,11 @@ class Shop extends Model
     public function invoices(): HasMany
     {
         return $this->hasMany(Invoice::class);
+    }
+
+    public function cashRegisters(): HasMany
+    {
+        return $this->hasMany(CashRegister::class);
     }
 
     public function sales(): HasMany

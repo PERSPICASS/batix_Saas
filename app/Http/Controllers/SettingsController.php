@@ -72,6 +72,8 @@ class SettingsController extends Controller
             'default_tax_rate' => 'nullable|numeric|min:0|max:100',
             'invoice_prefix' => 'nullable|string|max:10',
             'invoice_footer' => 'nullable|string',
+            'receipt_width' => 'sometimes|integer|in:58,80',
+            'receipt_auto_print' => 'sometimes|boolean',
         ]);
 
         // Gérer l'upload du logo

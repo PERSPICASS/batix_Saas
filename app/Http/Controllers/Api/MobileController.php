@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api;
 
+use App\Support\PaymentMethod;
 use App\Rules\QuantityForProduct;
 use App\Http\Controllers\Controller;
 use App\Models\Customer;
@@ -163,7 +164,7 @@ class MobileController extends Controller
         $validated = $request->validate([
             'shop_id' => 'required|exists:shops,id',
             'customer_id' => ['nullable', Rule::exists('customers', 'id')->where('shop_id', $shopId)],
-            'payment_method' => 'required|in:cash,card,transfer,check,mobile,credit',
+            'payment_method' => ['required', PaymentMethod::saleRule()],
             'amount_paid' => 'nullable|numeric|min:0',
             'items' => 'required|array|min:1',
             'items.*.product_id' => ['required', Rule::exists('products', 'id')->where('shop_id', $shopId)],

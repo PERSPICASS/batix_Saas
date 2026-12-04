@@ -30,6 +30,7 @@ class AnalyticsExportTest extends TestCase
 
     private function sell(Product $product, int $quantity, ?Customer $customer = null): void
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", array_filter([
             'shop_id' => $this->shop->id,
             'customer_id' => $customer?->id,

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Support\PaymentMethod;
 use App\Models\Sale;
 use App\Services\ActivityLogger;
 use Carbon\Carbon;
@@ -179,7 +180,7 @@ class CreditController extends Controller
 
         $validated = $request->validate([
             'amount'          => 'required|numeric|min:0.01',
-            'payment_method'  => 'required|in:cash,card,transfer,check,mobile',
+            'payment_method'  => ['required', PaymentMethod::moneyRule()],
             'notes'           => 'nullable|string|max:500',
             'new_due_date'    => 'nullable|date|after_or_equal:today',
         ]);
@@ -206,6 +207,14 @@ class CreditController extends Controller
             if (!empty($validated['notes'])) {
                 $note .= " — " . $validated['notes'];
             }
+
+            $sale->payments()->create([
+                'shop_id' => $sale->shop_id,
+                'user_id' => Auth::id(),
+                'method'  => $validated['payment_method'],
+                'amount'  => $validated['amount'],
+                'kind'    => 'credit_repayment',
+            ]);
 
             $sale->update([
                 'amount_paid'      => $sale->amount_paid + $validated['amount'],

@@ -36,6 +36,7 @@ class SaleReturnChangeTest extends TestCase
         ]);
 
         // 4 × 2 000 = 8 000, payé 10 000 → 2 000 de monnaie.
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id,
             'payment_method' => 'cash',
@@ -104,6 +105,7 @@ class SaleReturnChangeTest extends TestCase
         $product = Product::factory()->create([
             'shop_id' => $this->shop->id, 'stock_quantity' => 50, 'track_stock' => true, 'tax_rate' => $taxRate, 'selling_price' => 1000,
         ]);
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", array_merge([
             'shop_id' => $this->shop->id,
             'payment_method' => 'cash',
@@ -167,6 +169,7 @@ class SaleReturnChangeTest extends TestCase
         $product = Product::factory()->create([
             'shop_id' => $this->shop->id, 'stock_quantity' => 50, 'track_stock' => true, 'tax_rate' => 0, 'selling_price' => 2000,
         ]);
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => 9000, 'discount_amount' => 1000,
             'items' => [['product_id' => $product->id, 'quantity' => 5, 'unit_price' => 2000]],
@@ -196,6 +199,7 @@ class SaleReturnChangeTest extends TestCase
         $products = collect([$a, $b])->map(fn ($price) => Product::factory()->create([
             'shop_id' => $this->shop->id, 'stock_quantity' => 50, 'track_stock' => true, 'tax_rate' => 18, 'selling_price' => $price,
         ]));
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => 4000, 'discount_amount' => 300,
             'items' => $products->map(fn ($p) => ['product_id' => $p->id, 'quantity' => 1, 'unit_price' => $p->selling_price])->all(),

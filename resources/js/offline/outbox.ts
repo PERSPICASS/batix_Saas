@@ -22,6 +22,8 @@ export interface QueuedSale {
     shop_id: number;
     customer_id?: number | null;
     payment_method: string;
+    /** Le détail par moyen (caisse à paiements multiples) ; absent des anciennes ventes en file. */
+    payments?: { method: string; amount: number }[];
     amount_paid: number;
     discount_amount?: number;
     sale_date: string;

@@ -14,6 +14,7 @@ import {
 import { useState, useEffect, useRef } from 'react';
 import { useRoute } from '@/utils/route';
 import { PageProps } from '@/types';
+import { MONEY_METHODS } from '@/utils/paymentMethods';
 import { useLocale } from '@/contexts/LocaleContext';
 import { useShopSettings } from '@/Components/Currency';
 
@@ -208,11 +209,7 @@ function PaymentModal({ sale, onClose, routeFn }: PaymentModalProps) {
                             onChange={(e) => setPaymentMethod(e.target.value)}
                             className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2.5 text-slate-900 focus:border-amber-500 focus:outline-none focus:ring-1 focus:ring-amber-500 dark:border-slate-600 dark:bg-slate-800 dark:text-white"
                         >
-                            <option value="cash">{t.sales.payment.cash}</option>
-                            <option value="card">{t.sales.payment.card}</option>
-                            <option value="transfer">{t.sales.payment.transfer}</option>
-                            <option value="mobile">{t.sales.payment.mobile}</option>
-                            <option value="check">{t.sales.payment.check}</option>
+                            {MONEY_METHODS.map((m) => <option key={m} value={m}>{(t.common.payment as Record<string, string>)[m]}</option>)}
                         </select>
                     </div>
 

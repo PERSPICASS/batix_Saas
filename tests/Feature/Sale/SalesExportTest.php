@@ -36,6 +36,7 @@ class SalesExportTest extends TestCase
 
     private function sell(array $items, array $overrides = [], ?string $on = null): Sale
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", array_merge([
             'shop_id' => $this->shop->id,
             'payment_method' => 'cash',

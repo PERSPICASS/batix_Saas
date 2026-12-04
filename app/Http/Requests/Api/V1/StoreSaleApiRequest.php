@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests\Api\V1;
 
+use App\Support\PaymentMethod;
 use App\Rules\QuantityForProduct;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -31,7 +32,7 @@ class StoreSaleApiRequest extends FormRequest
                 'nullable',
                 Rule::exists('customers', 'id')->where('shop_id', $shopId),
             ],
-            'payment_method' => 'required|in:cash,card,transfer,check,mobile,multiple,credit',
+            'payment_method' => ['required', PaymentMethod::saleRule()],
             'amount_paid' => 'required|numeric|min:0',
             'discount_amount' => 'nullable|numeric|min:0',
             'credit_due_date' => 'nullable|date|after_or_equal:today',

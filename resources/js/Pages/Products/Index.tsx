@@ -1,12 +1,13 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
-import { Pencil, Plus, Trash2, AlertTriangle, Search, Upload, Download, FileSpreadsheet, X, Layers, LogOut, RotateCcw, Warehouse } from 'lucide-react';
+import { Pencil, Plus, Trash2, AlertTriangle, Upload, Download, FileSpreadsheet, X, Layers, LogOut, RotateCcw, Warehouse } from 'lucide-react';
 import { PageProps } from '@/types';
 import Table, { TableActions, TableActionButton, TableBadge } from '@/Components/Table';
 import Currency from '@/Components/Currency';
 import { useRoute } from '@/utils/route';
 import { useReadOnlyAccount } from '@/Components/ReadOnlyAccountGuard';
 import { useState, useRef, useEffect, FormEvent } from 'react';
+import SearchInput from '@/Components/SearchInput';
 import ConfirmDeleteModal from '@/Components/ConfirmDeleteModal';
 import ProductImage from '@/Components/ProductImage';
 import BarcodeScanner from '@/Components/BarcodeScanner';
@@ -401,17 +402,14 @@ export default function ProductsIndex({ products, categories = [], shops = [], f
                 </div>
 
                 <div className="rounded-lg border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
-                    <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
-                        <div className="relative flex-1">
-                            <Search className="absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
-                            <input
-                                type="text"
-                                value={search}
-                                onChange={(e) => setSearch(e.target.value)}
-                                placeholder={t.products.filters.searchPlaceholder}
-                                className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-10 pr-4 text-sm text-slate-900 placeholder-slate-400 focus:border-amber-300/50 focus:outline-none focus:ring-1 focus:ring-amber-300/50 dark:border-white/15 dark:bg-white/5 dark:text-white"
-                            />
-                        </div>
+                    <div className="flex flex-col gap-4 md:flex-row md:items-center">
+                        <SearchInput
+                            value={search}
+                            onChange={setSearch}
+                            placeholder={t.products.filters.searchPlaceholder}
+                            className="min-w-[12rem] flex-1"
+                            inputClassName="border-gray-300 bg-white text-slate-900 placeholder-slate-400 focus:border-amber-300/50 focus:ring-1 focus:ring-amber-300/50 dark:border-white/15 dark:bg-white/5 dark:text-white"
+                        />
 
                         <select
                             value={categoryId}

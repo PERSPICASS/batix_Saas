@@ -8,6 +8,7 @@ import { useState, useEffect, useRef } from 'react';
 import ConfirmDeleteModal from '@/Components/ConfirmDeleteModal';
 import ExportSalesModal from '@/Components/ExportSalesModal';
 import { PageProps } from '@/types';
+import { MONEY_METHODS, SALE_METHODS } from '@/utils/paymentMethods';
 import { useLocale } from '@/contexts/LocaleContext';
 
 interface Shop { id: number; name: string }
@@ -150,15 +151,7 @@ export default function SalesIndex({ sales, stats, shops, filters, auth }: Props
         returned:  t.common.status.returned,
     };
 
-    const paymentMethodLabels: Record<string, string> = {
-        cash:     t.common.payment.cash,
-        card:     t.common.payment.card,
-        transfer: t.common.payment.transfer,
-        check:    t.common.payment.check,
-        mobile:   t.common.payment.mobile,
-        multiple: t.common.payment.multiple,
-        credit:   t.common.payment.credit,
-    };
+    const paymentMethodLabels = t.common.payment as Record<string, string>;
 
     const totalCount = sales.meta?.total ?? sales.data.length;
 
@@ -271,13 +264,7 @@ export default function SalesIndex({ sales, stats, shops, filters, auth }: Props
                                     className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 focus:border-amber-300 focus:outline-none dark:border-white/15 dark:bg-slate-900/70 dark:text-white"
                                 >
                                     <option value="">{t.sales.filters.allMethods}</option>
-                                    <option value="cash">{t.common.payment.cash}</option>
-                                    <option value="card">{t.common.payment.card}</option>
-                                    <option value="transfer">{t.common.payment.transfer}</option>
-                                    <option value="check">{t.common.payment.check}</option>
-                                    <option value="mobile">{t.common.payment.mobile}</option>
-                                    <option value="multiple">{t.common.payment.multiple}</option>
-                                    <option value="credit">{t.common.payment.credit}</option>
+                                    {SALE_METHODS.map((m) => <option key={m} value={m}>{paymentMethodLabels[m]}</option>)}
                                 </select>
                             </div>
 
