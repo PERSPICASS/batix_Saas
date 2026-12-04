@@ -48,6 +48,7 @@ import { locations } from './locations';
 import { paymentMethods } from './paymentMethods';
 import { taxRates } from './taxRates';
 import { credits } from './credits';
+import { cashRegister } from './cashRegister';
 import { auth } from './auth';
 import { plans } from './plans';
 import { apiTokens } from './apiTokens';
@@ -103,6 +104,7 @@ export const translations = {
         paymentMethods: paymentMethods.fr,
         taxRates: taxRates.fr,
         credits: credits.fr,
+        cashRegister: cashRegister.fr,
         auth: auth.fr,
         plans: plans.fr,
         apiTokens: apiTokens.fr,
@@ -157,6 +159,7 @@ export const translations = {
         paymentMethods: paymentMethods.en,
         taxRates: taxRates.en,
         credits: credits.en,
+        cashRegister: cashRegister.en,
         auth: auth.en,
         plans: plans.en,
         apiTokens: apiTokens.en,

@@ -48,6 +48,7 @@ class CrossTenantLineItemsTest extends TestCase
         $this->myShop = Shop::factory()->create(['user_id' => $this->me->id]);
         $this->me->update(['shop_id' => $this->myShop->id]);
         $this->subscribeOwnerOf($this->myShop);
+        $this->atRegister($this->me, $this->myShop);
 
         $this->myProduct = Product::factory()->create([
             'shop_id' => $this->myShop->id, 'track_stock' => true, 'stock_quantity' => 50,

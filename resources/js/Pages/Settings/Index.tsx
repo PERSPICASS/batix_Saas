@@ -19,7 +19,8 @@ import {
     Info,
     Image as ImageIcon,
     Upload,
-    X
+    X,
+    Printer
 } from 'lucide-react';
 import InputError from '@/Components/InputError';
 import FneSettingsCard, { FneSettings } from '@/Components/FneSettingsCard';
@@ -47,6 +48,8 @@ interface Shop {
     default_tax_rate?: number;
     invoice_prefix?: string;
     invoice_footer?: string;
+    receipt_width?: number;
+    receipt_auto_print?: boolean;
 }
 
 interface Props {
@@ -82,6 +85,8 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
         default_tax_rate: shop?.default_tax_rate || '',
         invoice_prefix: shop?.invoice_prefix || '',
         invoice_footer: shop?.invoice_footer || '',
+        receipt_width: shop?.receipt_width === 58 ? 58 : 80,
+        receipt_auto_print: shop?.receipt_auto_print ?? true,
         _method: 'PATCH',
     });
 
@@ -481,6 +486,45 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
                                 />
                                 <InputError message={errors.invoice_footer} />
                             </div>
+                        </div>
+                    </div>
+
+                    {/* Ticket de caisse */}
+                    <div className="rounded-2xl border border-white/10 bg-white/5 p-6">
+                        <div className="mb-6 flex items-center gap-2">
+                            <Printer className="size-5 text-amber-300" />
+                            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t.cashRegister.receiptSection}</h2>
+                        </div>
+                        <div className="space-y-4">
+                            <div>
+                                <p className="block text-sm font-medium text-slate-700 dark:text-slate-200">{t.cashRegister.receiptWidth}</p>
+                                <div className="mt-2 inline-flex overflow-hidden rounded-lg border border-white/15">
+                                    {([58, 80] as const).map((w) => (
+                                        <button
+                                            key={w}
+                                            type="button"
+                                            onClick={() => setData('receipt_width', w)}
+                                            aria-pressed={data.receipt_width === w}
+                                            className={`px-5 py-2 text-sm font-semibold ${data.receipt_width === w ? 'bg-amber-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'}`}
+                                        >
+                                            {w} mm
+                                        </button>
+                                    ))}
+                                </div>
+                                <InputError message={errors.receipt_width} />
+                            </div>
+                            <label className="flex items-start gap-3">
+                                <input
+                                    type="checkbox"
+                                    checked={data.receipt_auto_print}
+                                    onChange={(e) => setData('receipt_auto_print', e.target.checked)}
+                                    className="mt-0.5 rounded border-white/20 bg-slate-950 text-amber-300 focus:ring-amber-300"
+                                />
+                                <span className="text-sm">
+                                    <span className="font-medium text-slate-700 dark:text-slate-200">{t.cashRegister.receiptAutoPrint}</span>
+                                    <span className="block text-slate-500 dark:text-slate-400">{t.cashRegister.receiptAutoPrintHelp}</span>
+                                </span>
+                            </label>
                         </div>
                     </div>
 

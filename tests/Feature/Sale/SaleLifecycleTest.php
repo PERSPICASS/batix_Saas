@@ -46,6 +46,7 @@ class SaleLifecycleTest extends TestCase
 
     private function sell(array $items, array $attrs = [], ?User $as = null)
     {
+        $this->atRegister($as ?? $this->owner, $this->shop->id);
         return $this->actingAs($as ?? $this->owner)->post("/{$this->owner->code_user}/ventes", array_merge([
             'shop_id' => $this->shop->id,
             'payment_method' => 'cash',

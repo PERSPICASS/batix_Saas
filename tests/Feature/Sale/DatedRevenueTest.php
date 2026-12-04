@@ -54,6 +54,7 @@ class DatedRevenueTest extends TestCase
 
     private function sell(Product $product, array $attrs = []): Sale
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post($this->url('ventes'), array_merge([
             'shop_id' => $this->shop->id, 'payment_method' => 'cash', 'amount_paid' => 1000000,
             'items' => [['product_id' => $product->id, 'quantity' => 1, 'unit_price' => (float) $product->selling_price]],

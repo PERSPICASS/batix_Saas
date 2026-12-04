@@ -66,12 +66,14 @@ class SaleReturnService
         // récupérait moins qu'il n'avait payé, avec une remise la boutique rendait trop.
         $refundAmount = round($totalBefore - (float) $sale->total, 2);
         // Et sa part hors taxes, pour la marge du jour du retour (CounterSales).
+        $cashBack = round((float) $sale->change_amount - $changeBefore, 2);
         $return->update([
             'refund_amount' => $refundAmount,
+            'refund_cash' => $method === 'cash' ? max(0, $cashBack) : 0,
             'net_amount' => round($netBefore - ((float) $sale->subtotal - (float) $sale->discount_amount), 2),
         ]);
 
-        return [$return, $refundAmount, round((float) $sale->change_amount - $changeBefore, 2)];
+        return [$return, $refundAmount, $cashBack];
     }
 
     /**

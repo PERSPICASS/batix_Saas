@@ -44,6 +44,8 @@ class SaleReturn extends Model
         'reason',
         'notes',
         'return_date',
+        'register_session_id',
+        'refund_cash',
     ];
 
     protected $casts = [
@@ -60,6 +62,11 @@ class SaleReturn extends Model
         static::creating(function ($return) {
             if (!$return->return_date) {
                 $return->return_date = now();
+            }
+            // Un remboursement en espèces sort du tiroir de celui qui le fait : la clôture
+            // de sa session doit le retrancher.
+            if ($return->register_session_id === null && $return->sale) {
+                $return->register_session_id = RegisterSession::coveringFor($return->user_id, $return->sale->shop_id)?->id;
             }
         });
         

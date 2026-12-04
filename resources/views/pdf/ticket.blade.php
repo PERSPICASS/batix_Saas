@@ -1,5 +1,8 @@
 {{--
-    Ticket de caisse, format ruban 80 mm.
+    Ticket de caisse, sur rouleau de 58 ou 80 mm (réglage de la boutique).
+
+    Sert deux fois : le PDF (dompdf, envoyé par WhatsApp) et, avec $browser, la page que
+    la caisse imprime directement depuis le navigateur.
 
     Pas de mise en page en colonnes flottantes : dompdf les rend mal sur un support étroit.
     Tout passe par des tableaux, seule construction qu'il compose de façon fiable.
@@ -9,10 +12,15 @@
 <head>
     <meta charset="utf-8">
     <style>
-        @page { margin: 6pt; }
+        @if (!empty($browser))
+            @page { size: {{ $width }}mm auto; margin: 2mm; }
+            html, body { width: {{ $width - 4 }}mm; }
+        @else
+            @page { margin: 6pt; }
+        @endif
         body {
             font-family: DejaVu Sans, sans-serif;
-            font-size: 8pt;
+            font-size: {{ ($width ?? 80) < 70 ? '7pt' : '8pt' }};
             color: #000;
             margin: 0;
         }
@@ -170,6 +178,19 @@
         <td>{{ __('documents.amount_paid') }}</td>
         <td class="right">{{ number_format($cashPaid, 2, ',', ' ') }} {{ $currencySymbol }}</td>
     </tr>
+    {{-- Le détail par moyen dès qu'il dit quelque chose de plus que « Payé » : plusieurs
+         moyens, ou un opérateur mobile money. Les espèces y figurent telles que remises
+         (la ligne enregistrée est nette de la monnaie rendue). --}}
+    @php($lines = $sale->payments->where('kind', 'sale')->where('method', '!=', 'unspecified')->values())
+    @if ($lines->count() > 1 || ($lines->count() === 1 && $lines[0]->method !== 'cash'))
+        @foreach ($lines as $line)
+            @php($shown = (float) $line->amount + ($line->method === 'cash' ? (float) $sale->change_amount : 0))
+            <tr>
+                <td class="muted">&nbsp;&nbsp;{{ __('documents.payment_methods.' . $line->method) }}</td>
+                <td class="right muted">{{ number_format($shown, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            </tr>
+        @endforeach
+    @endif
     @if ($sale->store_credit_kept > 0)
         <tr>
             <td class="bold">{{ __('documents.store_credit_kept') }}</td>

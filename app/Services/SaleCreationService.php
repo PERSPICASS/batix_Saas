@@ -7,6 +7,8 @@ use App\Models\Customer;
 use App\Models\CustomerCredit;
 use App\Models\Product;
 use App\Models\Sale;
+use App\Models\RegisterSession;
+use Illuminate\Support\Carbon;
 use App\Support\PaymentMethod;
 use App\Support\GlobalDiscount;
 use App\Models\Shop;
@@ -169,6 +171,13 @@ class SaleCreationService
                 $data['credit_due_date'] = null;
             }
 
+            // La session du vendeur qui couvrait la vente : maintenant au comptoir, à
+            // l'heure réelle pour une vente hors ligne synchronisée plus tard.
+            if (!array_key_exists('register_session_id', $data)) {
+                $at = !empty($data['sale_date']) ? Carbon::parse($data['sale_date']) : null;
+                $data['register_session_id'] = RegisterSession::coveringFor($data['user_id'] ?? null, $shop->id, $at)?->id;
+            }
+
             $sale = $shop->sales()->create($data);
 
             foreach ($productItems as $itemData) {
@@ -249,25 +258,46 @@ class SaleCreationService
 
     /**
      * Une ligne par moyen, pour ce qui reste en caisse : la monnaie rendue sort des espèces.
+     * Quand elle dépasse les espèces remises (échange contre moins cher), la ligne espèces
+     * est négative : ces billets sont sortis du tiroir, la clôture doit le savoir.
      */
     private static function recordPayments(Sale $sale, array $payments, float $change, ?int $userId): void
     {
+        $lines = [];
+        $cash = 0.0;
         foreach ($payments as $payment) {
-            $amount = $payment['amount'];
-            if ($payment['method'] === PaymentMethod::CASH || count($payments) === 1) {
-                $amount = round($amount - $change, 2);
-                $change = 0;
+            if ($payment['method'] === PaymentMethod::CASH) {
+                $cash += $payment['amount'];
+            } else {
+                $lines[$payment['method']] = $payment['amount'];
             }
-            if ($amount <= 0) {
+        }
+
+        // Ancien format à moyen unique non espèces payé en trop (API, file hors ligne
+        // d'avant) : la monnaie se retire de ce moyen, comme avant.
+        if ($cash == 0 && count($lines) === 1 && $change > 0) {
+            $method = array_key_first($lines);
+            $lines[$method] = round($lines[$method] - $change, 2);
+            $change = 0;
+        }
+
+        $cashNet = round($cash - $change, 2);
+        if ($cashNet != 0) {
+            $lines = [PaymentMethod::CASH => $cashNet] + $lines;
+        }
+
+        foreach ($lines as $method => $amount) {
+            if ($amount == 0 || ($amount < 0 && $method !== PaymentMethod::CASH)) {
                 continue;
             }
 
             $sale->payments()->create([
                 'shop_id' => $sale->shop_id,
                 'user_id' => $userId,
-                'method' => $payment['method'],
+                'method' => $method,
                 'amount' => $amount,
                 'kind' => 'sale',
+                'register_session_id' => $sale->register_session_id,
             ]);
         }
     }

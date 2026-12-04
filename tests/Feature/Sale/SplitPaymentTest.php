@@ -41,6 +41,7 @@ class SplitPaymentTest extends TestCase
 
     private function sell(array $payments, array $attrs = [])
     {
+        $this->atRegister($this->owner, $this->shop->id);
         return $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", array_merge([
             'shop_id' => $this->shop->id,
             'payment_method' => 'cash',
@@ -68,7 +69,7 @@ class SplitPaymentTest extends TestCase
         $this->assertEquals(80000, (float) $sale->amount_paid);
         $this->assertEquals(5000, (float) $sale->change_amount);
         $this->assertSame('completed', $sale->status);
-        $this->assertSame([['wave', 50000.0], ['cash', 25000.0]], $this->lines($sale));
+        $this->assertSame([['cash', 25000.0], ['wave', 50000.0]], $this->lines($sale));
     }
 
     public function test_a_single_operator_names_the_sale(): void
@@ -142,6 +143,7 @@ class SplitPaymentTest extends TestCase
     /** Ancien format (API, file hors ligne d'avant la mise à jour) : une ligne déduite. */
     public function test_the_legacy_single_method_payload_still_records_its_payment(): void
     {
+        $this->atRegister($this->owner, $this->shop->id);
         $this->actingAs($this->owner)->post("/{$this->owner->code_user}/ventes", [
             'shop_id' => $this->shop->id,
             'payment_method' => 'card',

@@ -28,13 +28,14 @@ use Barryvdh\DomPDF\PDF as PdfWrapper;
  * serait qu'un cache à invalider — plus une copie de données fiscales à sauvegarder et à
  * purger.
  *
- * Le ticket sort au format ruban 80 mm, celui des imprimantes de caisse. La facture et le
+ * Le ticket sort au format ruban 58 ou 80 mm (réglage de la boutique), celui des
+ * imprimantes de caisse. La facture et le
  * devis sortent en A4.
  */
 class DocumentPdf
 {
-    /** Largeur d'un ruban de caisse 80 mm, en points PostScript (1 pt = 1/72"). */
-    private const RECEIPT_WIDTH = 226.77;
+    /** Points PostScript (1 pt = 1/72") par mm : 80 mm = 226,77 pt ; 58 mm = 164,41 pt. */
+    private const POINTS_PER_MM = 2.834645;
 
     /** En-tête, méta, totaux et pied : ce que le ticket occupe sans aucune ligne. */
     private const RECEIPT_BASE_HEIGHT = 250;
@@ -49,7 +50,7 @@ class DocumentPdf
      * la suite de la requête, qui sert par ailleurs l'interface du gérant — lequel peut
      * naviguer dans une autre langue que celle de ses documents.
      */
-    private function inShopLocale(?Shop $shop, callable $render): PdfWrapper
+    private function inShopLocale(?Shop $shop, callable $render): mixed
     {
         $previous = app()->getLocale();
         app()->setLocale($shop?->documentLocale() ?? 'fr');
@@ -63,14 +64,37 @@ class DocumentPdf
 
     public function forSale(Sale $sale): PdfWrapper
     {
-        $sale->loadMissing(['items.returns', 'items.product:id,unit', 'shop', 'customer', 'user', 'exchangedSale:id,ticket_number']);
+        $width = $this->receiptWidthMm($sale);
 
-        return $this->inShopLocale($sale->shop, fn () => Pdf::loadView('pdf.ticket', [
+        return $this->inShopLocale($sale->shop, fn () => Pdf::loadView('pdf.ticket', $this->ticketData($sale) + ['browser' => false])
+            ->setPaper([0, 0, $width * self::POINTS_PER_MM, $this->receiptHeight($sale)]));
+    }
+
+    /**
+     * Le même ticket, en page HTML que la caisse imprime sans quitter l'écran : l'aperçu
+     * d'impression du navigateur prend la largeur du rouleau.
+     */
+    public function ticketHtml(Sale $sale): string
+    {
+        return $this->inShopLocale($sale->shop, fn () => view('pdf.ticket', $this->ticketData($sale) + ['browser' => true])->render());
+    }
+
+    private function ticketData(Sale $sale): array
+    {
+        $sale->loadMissing(['items.returns', 'items.product:id,unit', 'shop', 'customer', 'user', 'exchangedSale:id,ticket_number', 'payments']);
+
+        return [
             'sale' => $sale,
             'logo' => $this->logo($sale->shop),
             'shop' => $sale->shop,
+            'width' => $this->receiptWidthMm($sale),
             'currencySymbol' => get_currency_symbol($sale->shop?->currency),
-        ])->setPaper([0, 0, self::RECEIPT_WIDTH, $this->receiptHeight($sale)]));
+        ];
+    }
+
+    private function receiptWidthMm(Sale $sale): int
+    {
+        return (int) ($sale->shop?->receipt_width ?: 80) === 58 ? 58 : 80;
     }
 
     /**
@@ -122,6 +146,9 @@ class DocumentPdf
         // Échange et avoir : une ligne chacun.
         $height += 12 * collect([$sale->exchanged_sale_id, $sale->exchange_credit > 0, $sale->store_credit_used > 0, $sale->store_credit_kept > 0])->filter()->count();
 
+        // Le détail des paiements : une ligne par moyen (au plus large, sans filtrer).
+        $height += 12 * $sale->payments->where('kind', 'sale')->count();
+
         if ($sale->status === 'cancelled') {
             $height += 25;
         }
@@ -136,7 +163,8 @@ class DocumentPdf
             $height += 40;
         }
 
-        return $height;
+        // Sur 58 mm, les libellés passent plus souvent à la ligne.
+        return $this->receiptWidthMm($sale) === 58 ? $height * 1.3 : $height;
     }
 
     public function forInvoice(Invoice $invoice): PdfWrapper

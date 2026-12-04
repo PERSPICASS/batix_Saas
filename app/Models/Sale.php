@@ -25,6 +25,7 @@ class Sale extends Model
         'client_uuid',
         'sale_date',
         'payment_method',
+        'register_session_id',
         'status',
         'subtotal',
         'tax_amount',

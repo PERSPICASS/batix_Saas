@@ -10,7 +10,8 @@ use Illuminate\Support\Facades\Schema;
  * se distingue par opérateur. `sales.payment_method` reste le résumé (moyen unique,
  * « multiple », « credit ») que lisent les rapports et les exports ; le détail est ici.
  *
- * `amount` est ce qui reste dans la caisse : la monnaie rendue en est déjà retirée.
+ * `amount` est ce qui reste dans la caisse : la monnaie rendue en est déjà retirée
+ * (négatif en espèces quand un échange rend plus que ce qui a été donné).
  */
 return new class extends Migration
 {
@@ -45,7 +46,8 @@ return new class extends Migration
             DB::statement('ALTER TABLE sales DROP CONSTRAINT IF EXISTS sales_payment_method_check');
             DB::statement('ALTER TABLE sales ADD CONSTRAINT sales_payment_method_check CHECK (payment_method IN (' . $this->quoted($sale) . '))');
             DB::statement('ALTER TABLE sale_payments ADD CONSTRAINT sale_payments_method_check CHECK (method IN (' . $this->quoted($line) . '))');
-            DB::statement('ALTER TABLE sale_payments ADD CONSTRAINT sale_payments_amount_check CHECK (amount > 0)');
+            // Négatif seulement en espèces : la monnaie rendue sur un échange contre moins cher.
+            DB::statement("ALTER TABLE sale_payments ADD CONSTRAINT sale_payments_amount_check CHECK (amount > 0 OR (method = 'cash' AND amount < 0))");
         }
 
         // Reprise : une ligne par vente existante, pour ce qui a réellement été encaissé
