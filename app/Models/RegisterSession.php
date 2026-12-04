@@ -22,7 +22,7 @@ class RegisterSession extends Model
 
     protected $fillable = [
         'shop_id', 'cash_register_id', 'opened_by', 'opened_by_name', 'opened_at', 'opening_float',
-        'closed_by', 'closed_by_name', 'closed_at', 'expected_cash', 'counted_cash', 'closing_notes',
+        'closed_by', 'closed_by_name', 'closed_at', 'expected_cash', 'counted_cash', 'closing_notes', 'counted_breakdown',
     ];
 
     protected $casts = [
@@ -31,6 +31,7 @@ class RegisterSession extends Model
         'opening_float' => 'decimal:2',
         'expected_cash' => 'decimal:2',
         'counted_cash' => 'decimal:2',
+        'counted_breakdown' => 'array',
     ];
 
     public function register(): BelongsTo
@@ -121,6 +122,51 @@ class RegisterSession extends Model
     public function cashRefunds(): float
     {
         return round((float) $this->returns()->where('refund_method', 'cash')->sum('refund_cash'), 2);
+    }
+
+    /**
+     * Le rapprochement mobile money : chaque paiement Orange Money, MTN, Moov ou Wave de
+     * la session, avec sa référence. Sont signalés les paiements sans référence (à
+     * retrouver dans le relevé de l'opérateur) et les références déjà utilisées par un
+     * autre paiement de la boutique (même opérateur) : une même transaction comptée deux
+     * fois, ou une capture d'écran présentée à nouveau.
+     *
+     * @return array{payments: list<array<string, mixed>>, missing: int, duplicates: int}
+     */
+    public function mobileMoneyCheck(): array
+    {
+        $payments = $this->countedPayments()
+            ->whereIn('method', PaymentMethod::MOBILE_MONEY)
+            ->with('sale:id,ticket_number')
+            ->orderBy('created_at')
+            ->get(['id', 'sale_id', 'method', 'amount', 'reference', 'created_at']);
+
+        $references = $payments->pluck('reference')->filter()->unique()->values();
+        $taken = $references->isEmpty() ? collect() : SalePayment::withoutGlobalScopes()
+            ->where('shop_id', $this->shop_id)
+            ->whereIn('reference', $references)
+            ->selectRaw('method, reference, COUNT(*) AS uses')
+            ->groupBy('method', 'reference')
+            ->get()
+            ->mapWithKeys(fn ($row) => ["{$row->method}|{$row->reference}" => (int) $row->uses]);
+
+        $rows = $payments->map(fn (SalePayment $p) => [
+            'id' => $p->id,
+            'ticket_number' => $p->sale?->ticket_number,
+            'sale_id' => $p->sale_id,
+            'method' => $p->method,
+            'amount' => (float) $p->amount,
+            'reference' => $p->reference,
+            'missing' => $p->reference === null,
+            'duplicate' => $p->reference !== null && ($taken["{$p->method}|{$p->reference}"] ?? 0) > 1,
+            'created_at' => $p->created_at?->toIso8601String(),
+        ])->values();
+
+        return [
+            'payments' => $rows->all(),
+            'missing' => $rows->where('missing', true)->count(),
+            'duplicates' => $rows->where('duplicate', true)->count(),
+        ];
     }
 
     /** Ce que le tiroir doit contenir : fond + espèces encaissées − sorties − remboursements. */

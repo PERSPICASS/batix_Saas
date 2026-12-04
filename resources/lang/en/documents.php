@@ -42,6 +42,7 @@ return [
     'amount_paid' => 'Paid',
     'change' => 'Change',
     'paid_by' => 'Paid by',
+    'line_discount' => 'Discount (list price :price)',
     'payment_methods' => [
         'cash' => 'Cash', 'card' => 'Card', 'transfer' => 'Bank transfer', 'check' => 'Cheque',
         'mobile' => 'Mobile money', 'orange_money' => 'Orange Money', 'mtn_momo' => 'MTN MoMo',

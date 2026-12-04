@@ -43,6 +43,7 @@ return [
     'amount_paid' => 'Payé',
     'change' => 'Rendu',
     'paid_by' => 'Réglé par',
+    'line_discount' => 'Remise (prix catalogue :price)',
     'payment_methods' => [
         'cash' => 'Espèces', 'card' => 'Carte', 'transfer' => 'Virement', 'check' => 'Chèque',
         'mobile' => 'Mobile money', 'orange_money' => 'Orange Money', 'mtn_momo' => 'MTN MoMo',

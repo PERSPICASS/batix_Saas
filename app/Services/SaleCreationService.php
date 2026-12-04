@@ -197,6 +197,9 @@ class SaleCreationService
                     'unit_price' => $itemData['unit_price'],
                     'tax_rate' => $product->tax_rate ?? 0,
                     'discount_amount' => 0,
+                    // Le prix catalogue du moment, seulement quand le prix facturé en
+                    // diffère : c'est ce qui montre la remise consentie sur la ligne.
+                    'list_price' => abs((float) $product->selling_price - (float) $itemData['unit_price']) >= 0.005 ? $product->selling_price : null,
                 ]);
             }
 
@@ -223,9 +226,10 @@ class SaleCreationService
     }
 
     /**
-     * Les encaissements de la vente, regroupés par moyen.
+     * Les encaissements de la vente : les espèces en une ligne, chaque autre paiement à
+     * part (deux paiements Wave ont chacun leur référence de transaction).
      *
-     * @return array<int, array{method: string, amount: float}>
+     * @return array<int, array{method: string, amount: float, reference?: string|null}>
      */
     private static function payments(array $data): array
     {
@@ -240,20 +244,21 @@ class SaleCreationService
             $lines = [['method' => $method, 'amount' => $data['amount_paid'] ?? 0]];
         }
 
-        $byMethod = [];
+        $cash = 0.0;
+        $others = [];
         foreach ($lines as $line) {
             $amount = round((float) $line['amount'], 2);
             if ($amount <= 0) {
                 continue;
             }
-            $byMethod[$line['method']] = round(($byMethod[$line['method']] ?? 0) + $amount, 2);
+            if ($line['method'] === PaymentMethod::CASH) {
+                $cash = round($cash + $amount, 2);
+            } else {
+                $others[] = ['method' => $line['method'], 'amount' => $amount, 'reference' => $line['reference'] ?? null];
+            }
         }
 
-        return array_map(
-            fn ($method, $amount) => ['method' => $method, 'amount' => $amount],
-            array_keys($byMethod),
-            $byMethod,
-        );
+        return $cash > 0 ? [['method' => PaymentMethod::CASH, 'amount' => $cash], ...$others] : $others;
     }
 
     /**
@@ -263,39 +268,47 @@ class SaleCreationService
      */
     private static function recordPayments(Sale $sale, array $payments, float $change, ?int $userId): void
     {
+        // Une ligne par paiement hors espèces : deux paiements Wave ont chacun leur
+        // référence de transaction. Les espèces, elles, se fondent en une ligne nette de
+        // la monnaie rendue.
         $lines = [];
         $cash = 0.0;
         foreach ($payments as $payment) {
             if ($payment['method'] === PaymentMethod::CASH) {
                 $cash += $payment['amount'];
             } else {
-                $lines[$payment['method']] = $payment['amount'];
+                $reference = mb_strtoupper(trim((string) ($payment['reference'] ?? '')));
+                $lines[] = [
+                    'method' => $payment['method'],
+                    'amount' => (float) $payment['amount'],
+                    'reference' => $reference !== '' && in_array($payment['method'], PaymentMethod::MOBILE_MONEY, true) ? $reference : null,
+                ];
             }
         }
 
         // Ancien format à moyen unique non espèces payé en trop (API, file hors ligne
         // d'avant) : la monnaie se retire de ce moyen, comme avant.
         if ($cash == 0 && count($lines) === 1 && $change > 0) {
-            $method = array_key_first($lines);
-            $lines[$method] = round($lines[$method] - $change, 2);
+            $lines[0]['amount'] = round($lines[0]['amount'] - $change, 2);
             $change = 0;
         }
 
         $cashNet = round($cash - $change, 2);
         if ($cashNet != 0) {
-            $lines = [PaymentMethod::CASH => $cashNet] + $lines;
+            array_unshift($lines, ['method' => PaymentMethod::CASH, 'amount' => $cashNet, 'reference' => null]);
         }
 
-        foreach ($lines as $method => $amount) {
-            if ($amount == 0 || ($amount < 0 && $method !== PaymentMethod::CASH)) {
+        foreach ($lines as $line) {
+            if ($line['amount'] == 0 || ($line['amount'] < 0 && $line['method'] !== PaymentMethod::CASH)) {
                 continue;
             }
 
             $sale->payments()->create([
                 'shop_id' => $sale->shop_id,
                 'user_id' => $userId,
-                'method' => $method,
-                'amount' => $amount,
+                'method' => $line['method'],
+                'amount' => $line['amount'],
+                'reference' => $line['reference'],
                 'kind' => 'sale',
                 'register_session_id' => $sale->register_session_id,
             ]);

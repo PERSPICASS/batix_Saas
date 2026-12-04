@@ -25,6 +25,7 @@ class SaleItem extends Model
         'tax_rate',
         'tax_amount',
         'discount_amount',
+        'list_price',
         'total',
         'is_returned',
     ];

@@ -74,6 +74,7 @@ class SettingsController extends Controller
             'invoice_footer' => 'nullable|string',
             'receipt_width' => 'sometimes|integer|in:58,80',
             'receipt_auto_print' => 'sometimes|boolean',
+            'max_cashier_discount' => 'nullable|numeric|min:0|max:100',
         ]);
 
         // Gérer l'upload du logo

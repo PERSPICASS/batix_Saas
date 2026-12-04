@@ -44,6 +44,7 @@ class OfflineSaleSyncController extends Controller
             'sales.*.payments'          => 'nullable|array|max:10',
             'sales.*.payments.*.method' => ['required', PaymentMethod::moneyRule()],
             'sales.*.payments.*.amount' => 'required|numeric|gt:0',
+            'sales.*.payments.*.reference' => 'nullable|string|max:60',
             'sales.*.amount_paid'       => 'required|numeric|min:0',
             'sales.*.discount_amount'   => 'nullable|numeric|min:0',
             'sales.*.sale_date'         => 'required|date',

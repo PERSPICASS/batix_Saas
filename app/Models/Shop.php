@@ -33,6 +33,7 @@ class Shop extends Model
         'invoice_footer',
         'receipt_width',
         'receipt_auto_print',
+        'max_cashier_discount',
         'is_active',
         'fne_enabled',
         'fne_environment',
@@ -59,6 +60,7 @@ class Shop extends Model
         'fne_sticker_warning' => 'boolean',
         'receipt_width' => 'integer',
         'receipt_auto_print' => 'boolean',
+        'max_cashier_discount' => 'decimal:2',
     ];
 
     protected static function boot()

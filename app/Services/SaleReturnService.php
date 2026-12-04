@@ -77,6 +77,27 @@ class SaleReturnService
     }
 
     /**
+     * Remboursé en avoir : ce que la boutique doit rendre reste chez elle, au crédit du
+     * client. La monnaie « à rendre » de la vente n'est alors plus due en espèces.
+     */
+    public static function keepAsStoreCredit(Sale $sale, SaleReturn $return, float $owedBack, User $user): void
+    {
+        if ($owedBack <= 0) {
+            return;
+        }
+
+        \App\Models\CustomerCredit::create([
+            'shop_id' => $sale->shop_id, 'customer_id' => $sale->customer_id, 'user_id' => $user->id,
+            'sale_id' => $sale->id, 'sale_return_id' => $return->id, 'amount' => $owedBack, 'type' => 'return',
+            'notes' => "Retour sur la vente {$sale->ticket_number}",
+        ]);
+        $sale->update([
+            'store_credit_kept' => round((float) $sale->store_credit_kept + $owedBack, 2),
+            'change_amount' => max(0, round((float) $sale->change_amount - $owedBack, 2)),
+        ]);
+    }
+
+    /**
      * Ce que la vente deviendrait si l'on rendait en plus ces quantités, sans rien écrire.
      * Sert à afficher l'avoir d'un échange avant de le valider.
      *

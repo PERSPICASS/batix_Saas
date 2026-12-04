@@ -2,7 +2,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { showToast } from '@/utils/toast';
 import { Head, Link, router, useForm, usePage } from '@inertiajs/react';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Minus, Trash2, CloudOff, RefreshCw, AlertTriangle, Repeat, Search, ScanLine, MapPin, UserRound, X, Banknote, Pause, ListChecks, ArrowUpFromLine, LockKeyhole } from 'lucide-react';
+import { Plus, Minus, Trash2, CloudOff, RefreshCw, AlertTriangle, Repeat, Search, ScanLine, MapPin, UserRound, X, Banknote, Pause, ListChecks, ArrowUpFromLine, LockKeyhole, Percent, Undo2 } from 'lucide-react';
 import Currency, { useShopSettings } from '@/Components/Currency';
 import ProductImage from '@/Components/ProductImage';
 import QuantityInput from '@/Components/QuantityInput';
@@ -22,6 +22,7 @@ import {
     SaleDoneModal, SessionSale, SessionSalesModal, SessionSummary, timeOf,
 } from '@/Components/Pos/RegisterPanels';
 import { printReceipt } from '@/utils/printReceipt';
+import PosReturnModal from '@/Components/Pos/PosReturnModal';
 
 /**
  * Format attendu par la validation `date` de Laravel côté synchronisation.
@@ -111,9 +112,12 @@ interface Props {
     heldSales: HeldSale[];
     sessionSales?: SessionSale[];
     receipt?: { width: 58 | 80; auto_print: boolean };
+    canReturn?: boolean;
+    /** Remise maximale de ce vendeur en % sous le prix catalogue ; null = libre. */
+    discountCap?: number | null;
 }
 
-type RegisterPanel = 'held' | 'sales' | 'cashOut' | 'close' | null;
+type RegisterPanel = 'held' | 'sales' | 'cashOut' | 'close' | 'return' | null;
 
 interface CartItem {
     product_id: number;
@@ -122,6 +126,8 @@ interface CartItem {
     quantity: number;
     unit?: string | null;
     unit_price: number;
+    /** Le prix catalogue : la remise par ligne se lit par rapport à lui. */
+    list_price: number;
     tax_rate: number;
     subtotal: number;
 }
@@ -148,7 +154,7 @@ function stockTone(tile: Tile): 'out' | 'low' | 'ok' {
     return 'ok';
 }
 
-export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange, registers = [], session = null, heldSales = [], sessionSales, receipt }: Props) {
+export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange, registers = [], session = null, heldSales = [], sessionSales, receipt, canReturn = false, discountCap = null }: Props) {
     const { t, locale } = useLocale();
     const route = useRoute();
     const { formatCurrency, currencySymbol } = useShopSettings();
@@ -199,6 +205,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                     unit: product.unit,
                     quantity: preorder.quantity,
                     unit_price: preorder.unit_price,
+                    list_price: parseFloat(product.selling_price),
                     tax_rate: parseFloat(product.tax_rate || '0'),
                     subtotal: preorder.quantity * preorder.unit_price,
                 },
@@ -228,6 +235,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                     unit: tile.unit,
                     quantity: 1,
                     unit_price: price,
+                    list_price: price,
                     tax_rate: parseFloat(tile.tax_rate || '0'),
                     subtotal: price,
                 },
@@ -276,6 +284,25 @@ export default function SalesCreate({ shops, customers, products, categories = [
         return documentTotals(lines, discountFromInput(subtotal, discountInput, discountMode));
     }, [cart, discountInput, discountMode]);
 
+    // Le plafond de remise d'un caissier, miroir de SaleController::enforceDiscountCap :
+    // par ligne sous le prix catalogue, puis sur le total une fois la remise globale ôtée.
+    // Le prix d'une pré-commande a été négocié en amont : pas de plafond.
+    const cap = preorder ? null : discountCap;
+    const capLabel = cap === null ? '' : new Intl.NumberFormat(locale).format(cap);
+    const floorOf = (list: number) => (cap === null ? 0 : Math.round(list * (1 - cap / 100) * 100) / 100 - 0.01);
+    const lineOverCap = (item: CartItem) => cap !== null && item.list_price > 0 && item.unit_price < floorOf(item.list_price);
+    const listTotal = cart.reduce((sum, i) => sum + i.list_price * i.quantity, 0);
+    const overCap = cap !== null && (cart.some(lineOverCap) || (listTotal > 0 && totals.subtotal - totals.discount < floorOf(listTotal)));
+    const [discountLine, setDiscountLine] = useState<number | null>(null);
+    const setLineDiscountPercent = (productId: number, percent: number) => {
+        setCart((current) => current.map((item) => {
+            if (item.product_id !== productId) return item;
+            const p = Math.min(100, Math.max(0, percent || 0));
+            const unit_price = Math.round(item.list_price * (1 - p / 100) * 100) / 100;
+            return { ...item, unit_price, subtotal: item.quantity * unit_price };
+        }));
+    };
+
     const selectedCustomer = customers.find((c) => c.id.toString() === data.customer_id) ?? null;
     const exchangeCredit = exchange?.credit ?? 0;
     const itemCount = cart.length;
@@ -316,7 +343,6 @@ export default function SalesCreate({ shops, customers, products, categories = [
         }
     };
 
-    useBarcodeWedge(scan, !checkoutOpen);
 
     // Entrée dans la recherche : un code exact (douchette ou saisie) ou un seul résultat.
     const onSearchEnter = () => {
@@ -339,6 +365,10 @@ export default function SalesCreate({ shops, customers, products, categories = [
         }
         if (cart.some((item) => !(item.quantity > 0))) {
             showToast('warning', t.sales.form.invalidQuantity);
+            return;
+        }
+        if (overCap) {
+            showToast('warning', t.cashRegister.overCap(capLabel));
             return;
         }
         clearErrors();
@@ -460,6 +490,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                 unit: tile?.unit,
                 quantity: item.quantity,
                 unit_price: item.unit_price,
+                list_price: tile ? parseFloat(tile.selling_price) : item.unit_price,
                 tax_rate: parseFloat(tile?.tax_rate || '0'),
                 subtotal: item.quantity * item.unit_price,
             };
@@ -486,6 +517,10 @@ export default function SalesCreate({ shops, customers, products, categories = [
         if (receipt?.auto_print ?? true) printSale(lastSale.id);
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [lastSale?.id]);
+
+    // La douchette n'ajoute au ticket que lorsque la caisse est au premier plan : dans la
+    // fenêtre de retour, le code lu est celui du ticket à retrouver.
+    useBarcodeWedge(scan, !checkoutOpen && panel === null && doneSale === null);
 
     const nextCustomer = () => {
         setDoneSale(null);
@@ -622,6 +657,12 @@ export default function SalesCreate({ shops, customers, products, categories = [
                         </button>
                         {sessionHere && (
                             <>
+                                {canReturn && (
+                                    <button type="button" onClick={() => setPanel('return')} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-200 hover:bg-white/10">
+                                        <Undo2 className="size-4" />
+                                        {t.cashRegister.returnButton}
+                                    </button>
+                                )}
                                 <button type="button" onClick={openSessionSales} className="inline-flex items-center gap-1.5 rounded-lg border border-white/15 px-3 py-2 text-sm text-slate-200 hover:bg-white/10">
                                     <ListChecks className="size-4" />
                                     {t.cashRegister.sessionSales}
@@ -869,6 +910,16 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                             />
                                             <button
                                                 type="button"
+                                                onClick={() => setDiscountLine((id) => (id === item.product_id ? null : item.product_id))}
+                                                aria-label={t.cashRegister.lineDiscount}
+                                                title={t.cashRegister.lineDiscount}
+                                                aria-pressed={discountLine === item.product_id}
+                                                className={`rounded-lg p-1.5 hover:bg-white/10 ${discountLine === item.product_id || item.unit_price < item.list_price ? 'text-amber-300' : 'text-slate-400'}`}
+                                            >
+                                                <Percent className="size-4" />
+                                            </button>
+                                            <button
+                                                type="button"
                                                 onClick={() => removeFromCart(item.product_id)}
                                                 aria-label={t.common.actions.delete}
                                                 className="rounded-lg p-1.5 text-slate-400 hover:bg-rose-400/10 hover:text-rose-300"
@@ -876,6 +927,36 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                                 <Trash2 className="size-4" />
                                             </button>
                                         </div>
+                                        {discountLine === item.product_id && (
+                                            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-300">
+                                                <span>{t.cashRegister.lineDiscount}</span>
+                                                {[5, 10, 15].filter((p) => cap === null || p <= cap).map((p) => (
+                                                    <button key={p} type="button" onClick={() => setLineDiscountPercent(item.product_id, p)}
+                                                        className="rounded-full border border-white/15 px-2.5 py-1 font-semibold hover:bg-white/10">
+                                                        −{p} %
+                                                    </button>
+                                                ))}
+                                                <input
+                                                    type="number" min="0" max={cap ?? 100} step="any" inputMode="decimal"
+                                                    aria-label={`${t.cashRegister.lineDiscount} (%)`}
+                                                    placeholder="%"
+                                                    onChange={(e) => setLineDiscountPercent(item.product_id, parseFloat(e.target.value))}
+                                                    className="w-16 rounded-lg border border-white/15 bg-slate-950 px-2 py-1 text-right text-white"
+                                                />
+                                                {item.unit_price !== item.list_price && (
+                                                    <button type="button" onClick={() => setLineDiscountPercent(item.product_id, 0)} className="text-slate-400 underline hover:text-white">
+                                                        {t.common.actions.reset}
+                                                    </button>
+                                                )}
+                                                {cap !== null && <span className="text-slate-500">{t.cashRegister.capHint(capLabel)}</span>}
+                                            </div>
+                                        )}
+                                        {item.list_price > 0 && item.unit_price < item.list_price && (
+                                            <p className={`text-xs ${lineOverCap(item) ? 'text-rose-300' : 'text-amber-300'}`}>
+                                                {t.cashRegister.listPrice(formatCurrency(item.list_price))} · −{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format((1 - item.unit_price / item.list_price) * 100)} %
+                                                {lineOverCap(item) && <> — {t.cashRegister.overCap(capLabel)}</>}
+                                            </p>
+                                        )}
                                     </li>
                                 ))}
                             </ul>
@@ -919,6 +1000,9 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                 </div>
                             </div>
                         </div>
+                        {overCap && !cart.some(lineOverCap) && (
+                            <p className="text-xs text-rose-300">{t.cashRegister.overCap(capLabel)}</p>
+                        )}
                         {totals.discount > 0 && (
                             <div className="flex justify-between text-sm text-emerald-400">
                                 <span />
@@ -977,6 +1061,8 @@ export default function SalesCreate({ shops, customers, products, categories = [
                 serverError={serverError}
                 onValidate={onValidate}
             />
+
+            <PosReturnModal show={panel === 'return'} onClose={() => setPanel(null)} />
 
             <SaleDoneModal sale={doneSale} onClose={nextCustomer} onPrint={() => doneSale && printSale(doneSale.id)} />
 

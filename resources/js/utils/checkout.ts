@@ -10,6 +10,8 @@ export const STORE_CREDIT = 'store_credit';
 export interface PaymentLine {
     method: string;
     amount: number;
+    /** Référence de transaction mobile money (facultative). */
+    reference?: string;
 }
 
 export interface Settlement {

@@ -15,7 +15,7 @@ class SalePayment extends Model
 {
     use BelongsToShop;
 
-    protected $fillable = ['sale_id', 'shop_id', 'user_id', 'method', 'amount', 'kind', 'register_session_id'];
+    protected $fillable = ['sale_id', 'shop_id', 'user_id', 'method', 'amount', 'kind', 'register_session_id', 'reference'];
 
     protected static function booted(): void
     {
