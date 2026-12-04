@@ -109,6 +109,13 @@
                 </td>
                 <td class="right">{{ number_format($item->unit_price * $kept, 2, ',', ' ') }}</td>
             </tr>
+            @if ($item->list_price !== null && (float) $item->list_price > (float) $item->unit_price)
+                {{-- Remise par ligne : le prix facturé est déjà net, on montre le geste. --}}
+                <tr>
+                    <td class="muted">&nbsp;&nbsp;{{ __('documents.line_discount', ['price' => number_format($item->list_price, 2, ',', ' ')]) }}</td>
+                    <td class="right muted">-{{ number_format(((float) $item->list_price - (float) $item->unit_price) * $kept, 2, ',', ' ') }}</td>
+                </tr>
+            @endif
         @endif
     @endforeach
 </table>
@@ -186,7 +193,7 @@
         @foreach ($lines as $line)
             @php($shown = (float) $line->amount + ($line->method === 'cash' ? (float) $sale->change_amount : 0))
             <tr>
-                <td class="muted">&nbsp;&nbsp;{{ __('documents.payment_methods.' . $line->method) }}</td>
+                <td class="muted">&nbsp;&nbsp;{{ __('documents.payment_methods.' . $line->method) }}@if ($line->reference) · {{ $line->reference }}@endif</td>
                 <td class="right muted">{{ number_format($shown, 2, ',', ' ') }} {{ $currencySymbol }}</td>
             </tr>
         @endforeach

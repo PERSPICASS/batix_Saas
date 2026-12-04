@@ -3,8 +3,9 @@ import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
 import { useRoute } from '@/utils/route';
 import { useForm } from '@inertiajs/react';
-import { FormEvent, ReactNode } from 'react';
-import { Lock, X } from 'lucide-react';
+import { FormEvent, ReactNode, useState } from 'react';
+import { AlertTriangle, CheckCircle2, Lock, X } from 'lucide-react';
+import { breakdownTotal, cleanBreakdown, denominationsFor } from '@/utils/denominations';
 
 export interface RegisterOption {
     id: number;
@@ -24,6 +25,17 @@ export interface SessionSummary {
     cash_refunds: number;
     expected_now: number;
     sales_count: number;
+    mobile_money?: MomoCheckData;
+    counted_breakdown?: Record<string, number> | null;
+}
+
+export interface MomoCheckData {
+    payments: {
+        id: number; ticket_number: string | null; sale_id: number; method: string; amount: number;
+        reference: string | null; missing: boolean; duplicate: boolean; created_at: string;
+    }[];
+    missing: number;
+    duplicates: number;
 }
 
 export interface HeldSaleItem {
@@ -198,8 +210,58 @@ export function CashBreakdown({ session }: { session: SessionSummary }) {
             {others.length > 0 && (
                 <div className="space-y-1 pt-2">
                     <p className="text-xs uppercase tracking-wide text-slate-500">{t.cashRegister.otherMethods}</p>
-                    {others.map(([m, v]) => row(labels[m] ?? m, v))}
+                    {others.map(([m, v]) => <div key={m}>{row(labels[m] ?? m, v)}</div>)}
                 </div>
+            )}
+        </div>
+    );
+}
+
+/**
+ * Le rapprochement mobile money de la session : chaque paiement, sa référence, et les
+ * oublis ou doublons à vérifier sur le relevé de l'opérateur.
+ */
+export function MomoCheck({ data, dark = true, detailed = false }: { data?: MomoCheckData; dark?: boolean; detailed?: boolean }) {
+    const { t } = useLocale();
+    const { formatCurrency } = useShopSettings();
+    const labels = t.common.payment as Record<string, string>;
+    if (!data) return null;
+
+    const muted = dark ? 'text-slate-400' : 'text-slate-500 dark:text-slate-400';
+    const flagged = data.missing > 0 || data.duplicates > 0;
+    const rows = detailed ? data.payments : data.payments.filter((p) => p.missing || p.duplicate);
+
+    return (
+        <div className="space-y-2">
+            <p className={`text-xs uppercase tracking-wide ${muted}`}>{t.cashRegister.momoCheck}</p>
+            {data.payments.length === 0 ? (
+                <p className={`text-sm ${muted}`}>{t.cashRegister.momoNone}</p>
+            ) : flagged ? (
+                <p className="flex items-start gap-2 text-sm font-medium text-amber-600 dark:text-amber-300">
+                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
+                    {[data.missing > 0 && t.cashRegister.momoMissing(data.missing), data.duplicates > 0 && t.cashRegister.momoDuplicates(data.duplicates)].filter(Boolean).join(' · ')}
+                </p>
+            ) : (
+                <p className="flex items-center gap-2 text-sm text-emerald-600 dark:text-emerald-300">
+                    <CheckCircle2 className="size-4" />
+                    {t.cashRegister.momoAllGood(data.payments.length)}
+                </p>
+            )}
+            {rows.length > 0 && (
+                <ul className="max-h-48 space-y-1 overflow-y-auto text-sm">
+                    {rows.map((p) => (
+                        <li key={p.id} className="flex items-center justify-between gap-3">
+                            <span className="min-w-0 truncate">
+                                <span className={muted}>{timeOf(p.created_at)} · {p.ticket_number} · {labels[p.method] ?? p.method}</span>
+                                {' '}
+                                {p.reference
+                                    ? <span className={`font-mono ${p.duplicate ? 'text-rose-600 dark:text-rose-300' : ''}`}>{p.reference}{p.duplicate && ` (${t.cashRegister.duplicate})`}</span>
+                                    : <span className="text-amber-600 dark:text-amber-300">{t.cashRegister.noReference}</span>}
+                            </span>
+                            <span className="shrink-0 tabular-nums">{formatCurrency(p.amount)}</span>
+                        </li>
+                    ))}
+                </ul>
             )}
         </div>
     );
@@ -208,38 +270,92 @@ export function CashBreakdown({ session }: { session: SessionSummary }) {
 export function CloseRegisterModal({ show, onClose, session }: { show: boolean; onClose: () => void; session: SessionSummary }) {
     const { t } = useLocale();
     const route = useRoute();
-    const { formatCurrency } = useShopSettings();
-    const { data, setData, post, processing, errors } = useForm({ counted_cash: '', closing_notes: '' });
+    const { formatCurrency, currency } = useShopSettings();
+    const denominations = denominationsFor(currency);
+    const [byDenomination, setByDenomination] = useState(denominations !== null);
+    const [counts, setCounts] = useState<Record<string, string>>({});
+    const { data, setData, post, processing, errors, transform } = useForm({ counted_cash: '', closing_notes: '' });
 
-    const counted = parseFloat(data.counted_cash);
-    const diff = Number.isFinite(counted) ? Math.round((counted - session.expected_now) * 100) / 100 : null;
+    const counted = byDenomination ? breakdownTotal(counts) : parseFloat(data.counted_cash);
+    const hasCount = byDenomination ? Object.values(counts).some((c) => c !== '') : data.counted_cash !== '';
+    const diff = hasCount && Number.isFinite(counted) ? Math.round((counted - session.expected_now) * 100) / 100 : null;
 
     const submit = (e: FormEvent) => {
         e.preventDefault();
+        // Le billetage fait foi : le serveur en recalcule le total.
+        transform((form) => byDenomination
+            ? { closing_notes: form.closing_notes, counted_cash: counted, counted_breakdown: cleanBreakdown(counts) }
+            : form);
         post(route('cash-registers.sessions.close', { session: session.id }));
     };
 
     return (
-        <Panel show={show} onClose={onClose} title={t.cashRegister.closeTitle}>
-            <form onSubmit={submit} className="space-y-4">
-                <CashBreakdown session={session} />
-                <label className="block space-y-1 text-sm text-slate-300">
-                    <span>{t.cashRegister.counted}</span>
-                    <input type="number" min="0" step="any" inputMode="decimal" required autoFocus value={data.counted_cash}
-                        onChange={(e) => setData('counted_cash', e.target.value)} className={`${input} text-right text-2xl font-bold`} />
-                    {errors.counted_cash && <span className="text-rose-300">{errors.counted_cash}</span>}
-                </label>
-                {diff !== null && (
-                    <div className={`flex justify-between rounded-xl px-4 py-3 font-semibold ${diff === 0 ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-400/15 text-rose-300'}`}>
-                        <span>{t.cashRegister.difference}</span>
-                        <span className="tabular-nums">{diff > 0 ? '+' : ''}{formatCurrency(diff)}</span>
+        <Panel show={show} onClose={onClose} title={t.cashRegister.closeTitle} wide>
+            <form onSubmit={submit} className="grid gap-6 md:grid-cols-2">
+                <div className="space-y-4">
+                    <CashBreakdown session={session} />
+                    <div className="border-t border-white/10 pt-3">
+                        <MomoCheck data={session.mobile_money} />
                     </div>
-                )}
-                <label className="block space-y-1 text-sm text-slate-300">
-                    <span>{t.cashRegister.notes} {t.common.misc.optional}</span>
-                    <textarea rows={2} maxLength={500} value={data.closing_notes} onChange={(e) => setData('closing_notes', e.target.value)} className={input} />
-                </label>
-                <button type="submit" disabled={processing || data.counted_cash === ''} className={primary}>{t.cashRegister.confirmClose}</button>
+                </div>
+
+                <div className="space-y-4">
+                    {denominations && (
+                        <div className="flex overflow-hidden rounded-lg border border-white/15 text-sm">
+                            {[true, false].map((mode) => (
+                                <button key={String(mode)} type="button" onClick={() => setByDenomination(mode)} aria-pressed={byDenomination === mode}
+                                    className={`flex-1 px-3 py-2 font-medium ${byDenomination === mode ? 'bg-amber-300 text-slate-950' : 'text-slate-300 hover:bg-white/10'}`}>
+                                    {mode ? t.cashRegister.countByDenomination : t.cashRegister.countTotalOnly}
+                                </button>
+                            ))}
+                        </div>
+                    )}
+
+                    {byDenomination && denominations ? (
+                        <div className="space-y-2">
+                            <div className="max-h-72 space-y-1.5 overflow-y-auto pr-1">
+                                {denominations.map((d) => {
+                                    const n = Math.max(0, Math.floor(Number(counts[d]) || 0));
+                                    return (
+                                        <label key={d} className="flex items-center gap-3 rounded-lg bg-white/5 px-3 py-1.5 text-sm">
+                                            <span className="w-16 shrink-0 text-right font-semibold tabular-nums">{new Intl.NumberFormat('fr-FR').format(d)}</span>
+                                            <span className="text-slate-500">×</span>
+                                            <input type="number" min="0" step="1" inputMode="numeric" value={counts[d] ?? ''} placeholder="0"
+                                                onChange={(e) => setCounts((c) => ({ ...c, [d]: e.target.value }))}
+                                                className="w-20 shrink-0 rounded-md border border-white/15 bg-slate-950 px-2 py-1 text-right text-white focus:border-amber-300 focus:outline-none focus:ring-0" />
+                                            <span className="ml-auto truncate text-right tabular-nums text-slate-400">{n > 0 ? new Intl.NumberFormat('fr-FR').format(d * n) : ''}</span>
+                                        </label>
+                                    );
+                                })}
+                            </div>
+                            <div className="flex justify-between rounded-xl bg-slate-950 px-4 py-3 text-lg font-bold">
+                                <span>{t.cashRegister.denominationTotal}</span>
+                                <span className="tabular-nums">{formatCurrency(counted)}</span>
+                            </div>
+                        </div>
+                    ) : (
+                        <label className="block space-y-1 text-sm text-slate-300">
+                            <span>{t.cashRegister.counted}</span>
+                            <input type="number" min="0" step="any" inputMode="decimal" required autoFocus value={data.counted_cash}
+                                onChange={(e) => setData('counted_cash', e.target.value)} className={`${input} text-right text-2xl font-bold`} />
+                        </label>
+                    )}
+                    {(errors.counted_cash || (errors as Record<string, string>).counted_breakdown) && (
+                        <p className="text-sm text-rose-300">{errors.counted_cash || (errors as Record<string, string>).counted_breakdown}</p>
+                    )}
+
+                    {diff !== null && (
+                        <div className={`flex justify-between rounded-xl px-4 py-3 font-semibold ${diff === 0 ? 'bg-emerald-400/15 text-emerald-300' : 'bg-rose-400/15 text-rose-300'}`}>
+                            <span>{t.cashRegister.difference}</span>
+                            <span className="tabular-nums">{diff > 0 ? '+' : ''}{formatCurrency(diff)}</span>
+                        </div>
+                    )}
+                    <label className="block space-y-1 text-sm text-slate-300">
+                        <span>{t.cashRegister.notes} {t.common.misc.optional}</span>
+                        <textarea rows={2} maxLength={500} value={data.closing_notes} onChange={(e) => setData('closing_notes', e.target.value)} className={input} />
+                    </label>
+                    <button type="submit" disabled={processing || !hasCount} className={primary}>{t.cashRegister.confirmClose}</button>
+                </div>
             </form>
         </Panel>
     );

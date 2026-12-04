@@ -137,14 +137,35 @@ class CashRegisterController extends Controller
     public function close(Request $request, string $code_user, RegisterSession $session): RedirectResponse
     {
         $validated = $request->validate([
-            'counted_cash' => 'required|numeric|min:0|max:9999999999',
+            'counted_cash' => 'required_without:counted_breakdown|numeric|min:0|max:9999999999',
             'closing_notes' => 'nullable|string|max:500',
+            // Le billetage : nombre de billets et de pièces par coupure. Quand il est
+            // fourni, c'est lui qui fait foi : le total compté en est la somme.
+            'counted_breakdown' => 'nullable|array|max:30',
+            'counted_breakdown.*' => 'integer|min:0|max:100000',
         ]);
+
+        $breakdown = null;
+        if (!empty($validated['counted_breakdown'])) {
+            $breakdown = [];
+            foreach ($validated['counted_breakdown'] as $denomination => $count) {
+                if (!is_numeric($denomination) || (float) $denomination <= 0) {
+                    throw ValidationException::withMessages(['counted_breakdown' => 'Coupure invalide.']);
+                }
+                if ((int) $count > 0) {
+                    $breakdown[(string) (float) $denomination] = (int) $count;
+                }
+            }
+            krsort($breakdown, SORT_NUMERIC);
+            $validated['counted_cash'] = round(array_sum(array_map(
+                fn ($d, $n) => (float) $d * $n, array_keys($breakdown), $breakdown
+            )), 2);
+        }
 
         $user = Auth::user();
         $this->ensureOperable($session, $user);
 
-        $session = DB::transaction(function () use ($session, $validated, $user) {
+        $session = DB::transaction(function () use ($session, $validated, $user, $breakdown) {
             $session = RegisterSession::whereKey($session->id)->lockForUpdate()->firstOrFail();
             if (!$session->isOpen()) {
                 throw ValidationException::withMessages(['counted_cash' => 'Cette session est déjà clôturée.']);
@@ -153,6 +174,7 @@ class CashRegisterController extends Controller
             $session->update([
                 'expected_cash' => $session->expectedCash(),
                 'counted_cash' => $validated['counted_cash'],
+                'counted_breakdown' => $breakdown ?: null,
                 'closing_notes' => $validated['closing_notes'] ?? null,
                 'closed_by' => $user->id,
                 'closed_by_name' => $user->name,
@@ -400,6 +422,7 @@ class CashRegisterController extends Controller
             'expected_cash' => $session->expected_cash !== null ? (float) $session->expected_cash : null,
             'counted_cash' => $session->counted_cash !== null ? (float) $session->counted_cash : null,
             'closing_notes' => $session->closing_notes,
+            'counted_breakdown' => $session->counted_breakdown,
         ];
 
         if (!$withTotals) {
@@ -412,6 +435,7 @@ class CashRegisterController extends Controller
             'cash_refunds' => $session->cashRefunds(),
             'expected_now' => $session->expectedCash(),
             'sales_count' => $session->sales()->where('status', '!=', 'cancelled')->count(),
+            'mobile_money' => $session->mobileMoneyCheck(),
         ];
     }
 }

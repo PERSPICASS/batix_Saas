@@ -27,6 +27,7 @@ use App\Services\StockMovementService;
 use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -247,6 +248,11 @@ class SaleController extends Controller
                     ->get(['id', 'ticket_number', 'total', 'status', 'payment_method', 'remaining_amount', 'created_at'])
                 : []),
             'exchange' => $request->filled('exchange') ? $this->exchangePreview($request, (int) $activeShopId) : null,
+            'canReturn' => Auth::user()->hasPermission('returns', 'create'),
+            // La remise maximale de ce vendeur, en % sous le prix catalogue ; null = libre.
+            'discountCap' => ($capShop = \App\Models\Shop::find($activeShopId))?->max_cashier_discount !== null
+                && !Auth::user()->isAccountAdmin() && Auth::user()->role !== 'manager'
+                ? (float) $capShop->max_cashier_discount : null,
             'receipt' => ($receiptShop = \App\Models\Shop::find($activeShopId))
                 ? ['width' => $receiptShop->receipt_width ?? 80, 'auto_print' => $receiptShop->receipt_auto_print ?? true]
                 : ['width' => 80, 'auto_print' => true],
@@ -262,6 +268,7 @@ class SaleController extends Controller
             'payments'           => 'nullable|array|max:10',
             'payments.*.method'  => ['required', PaymentMethod::moneyRule()],
             'payments.*.amount'  => 'required|numeric|gt:0',
+            'payments.*.reference' => 'nullable|string|max:60',
             'amount_paid'        => 'required|numeric|min:0',
             'discount_amount'    => 'nullable|numeric|min:0',
             'credit_due_date'    => 'nullable|date|after_or_equal:today',
@@ -276,6 +283,10 @@ class SaleController extends Controller
 
         $shop = Auth::user()->accessibleShopsQuery()->findOrFail($validated['shop_id']);
         $this->requireOpenSession($shop->id);
+        // Le prix d'une pré-commande a été négocié en amont : pas de plafond à la caisse.
+        if (empty($validated['preorder_id'])) {
+            $this->enforceDiscountCap($shop, $validated['items'], (float) ($validated['discount_amount'] ?? 0));
+        }
         $preorderId = $validated['preorder_id'] ?? null;
         unset($validated['preorder_id']);
         $validated['user_id'] = Auth::id();
@@ -336,6 +347,57 @@ class SaleController extends Controller
     }
 
     /**
+     * La remise maximale d'un caissier (réglage de la boutique, vide = pas de limite).
+     *
+     * Elle se mesure sous le prix catalogue de chaque ligne, quelle que soit la façon de
+     * l'obtenir : remise par ligne ou prix modifié à la main (la caisse ne transmet que le
+     * prix final). La remise globale de la vente ne peut pas la contourner non plus. Le
+     * gérant et l'admin du compte restent libres.
+     *
+     * @param  array<int, array{product_id: int, quantity: float, unit_price: float}>  $items
+     */
+    private function enforceDiscountCap(\App\Models\Shop $shop, array $items, float $globalDiscount): void
+    {
+        $user = Auth::user();
+        $cap = $shop->max_cashier_discount;
+        if ($cap === null || $user->isAccountAdmin() || $user->role === 'manager') {
+            return;
+        }
+
+        $cap = (float) $cap;
+        $floor = 1 - $cap / 100;
+        $prices = Product::where('shop_id', $shop->id)
+            ->whereIn('id', array_column($items, 'product_id'))
+            ->pluck('selling_price', 'id');
+
+        $errors = [];
+        $listTotal = 0.0;
+        $netTotal = 0.0;
+        foreach ($items as $i => $item) {
+            $list = (float) ($prices[$item['product_id']] ?? 0);
+            $listTotal += $list * $item['quantity'];
+            $netTotal += $item['unit_price'] * $item['quantity'];
+            // Un centime de tolérance : les arrondis d'un pourcentage saisi en caisse.
+            if ($list > 0 && $item['unit_price'] < round($list * $floor, 2) - 0.01) {
+                $errors["items.{$i}.unit_price"] = "Remise supérieure à {$this->percent($cap)} % sur une ligne : seul un gérant peut l'accorder.";
+            }
+        }
+
+        if (!$errors && $listTotal > 0 && ($netTotal - $globalDiscount) < round($listTotal * $floor, 2) - 0.01) {
+            $errors['discount_amount'] = "Remise totale supérieure à {$this->percent($cap)} % : seul un gérant peut l'accorder.";
+        }
+
+        if ($errors) {
+            throw ValidationException::withMessages($errors);
+        }
+    }
+
+    private function percent(float $value): string
+    {
+        return rtrim(rtrim(number_format($value, 2, ',', ''), '0'), ',');
+    }
+
+    /**
      * Encaisser au comptoir exige une caisse ouverte : la clôture doit pouvoir tout
      * compter. Les ventes hors ligne déjà encaissées, l'API et l'appli mobile ne passent
      * pas par ici et ne sont jamais refusées pour cette raison.
@@ -367,6 +429,7 @@ class SaleController extends Controller
             'payments'              => 'nullable|array|max:10',
             'payments.*.method'     => ['required', PaymentMethod::moneyRule()],
             'payments.*.amount'     => 'required|numeric|gt:0',
+            'payments.*.reference' => 'nullable|string|max:60',
             'amount_paid'           => 'required|numeric|min:0',
             'discount_amount'       => 'nullable|numeric|min:0',
             'credit_due_date'       => 'nullable|date|after_or_equal:today',
@@ -385,6 +448,7 @@ class SaleController extends Controller
 
         $shop = $user->accessibleShopsQuery()->findOrFail($validated['shop_id']);
         $this->requireOpenSession($shop->id);
+        $this->enforceDiscountCap($shop, $validated['items'], (float) ($validated['discount_amount'] ?? 0));
         $lines = $validated['lines'];
         unset($validated['lines']);
         $validated['user_id'] = $user->id;

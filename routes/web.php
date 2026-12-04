@@ -517,6 +517,9 @@ Route::prefix('{code_user}')
     Route::post('caisse/sessions/{session}/cloture', [CashRegisterController::class, 'close'])->name('cash-registers.sessions.close')->middleware('permission:cash_register,edit');
     Route::post('caisse/caisses', [CashRegisterController::class, 'storeRegister'])->name('cash-registers.store')->middleware('permission:cash_register,view');
     Route::patch('caisse/caisses/{register}', [CashRegisterController::class, 'updateRegister'])->name('cash-registers.update')->middleware('permission:cash_register,view');
+    // Retour depuis la caisse : retrouver le ticket, rembourser en espèces ou en avoir.
+    Route::get('caisse/retour', [\App\Http\Controllers\PosReturnController::class, 'lookup'])->name('pos-returns.lookup')->middleware('permission:returns,create');
+    Route::post('caisse/retour/{sale}', [\App\Http\Controllers\PosReturnController::class, 'store'])->name('pos-returns.store')->middleware('permission:returns,create');
     Route::post('caisse/attente', [CashRegisterController::class, 'hold'])->name('cash-registers.hold')->middleware('permission:sales,create');
     Route::delete('caisse/attente/{held}', [CashRegisterController::class, 'release'])->name('cash-registers.release')->middleware('permission:sales,create');
 

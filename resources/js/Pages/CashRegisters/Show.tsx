@@ -2,7 +2,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
 import { useRoute } from '@/utils/route';
-import { SessionSale, SessionSummary, timeOf } from '@/Components/Pos/RegisterPanels';
+import { MomoCheck, SessionSale, SessionSummary, timeOf } from '@/Components/Pos/RegisterPanels';
 import { Head, Link } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 
@@ -104,7 +104,7 @@ export default function CashRegistersShow({ session, sales, movements }: Props) 
                             {others.length > 0 && (
                                 <>
                                     <p className="mb-1 text-xs uppercase tracking-wide text-slate-500">{t.cashRegister.otherMethods}</p>
-                                    {others.map(([m, v]) => row(labels[m] ?? m, formatCurrency(v)))}
+                                    {others.map(([m, v]) => <div key={m}>{row(labels[m] ?? m, formatCurrency(v))}</div>)}
                                 </>
                             )}
                             {session.closing_notes && (
@@ -115,6 +115,22 @@ export default function CashRegistersShow({ session, sales, movements }: Props) 
                         </div>
                     </div>
                 </section>
+
+                {(session.counted_breakdown || (session.mobile_money && session.mobile_money.payments.length > 0)) && (
+                    <section className={`${card} grid gap-6 sm:grid-cols-2`}>
+                        {session.counted_breakdown && Object.keys(session.counted_breakdown).length > 0 && (
+                            <div>
+                                <p className="mb-1 text-xs uppercase tracking-wide text-slate-500">{t.cashRegister.breakdown}</p>
+                                {Object.entries(session.counted_breakdown)
+                                    .sort(([a], [b]) => Number(b) - Number(a))
+                                    .map(([d, n]) => <div key={d}>{row(`${new Intl.NumberFormat('fr-FR').format(Number(d))} × ${n}`, formatCurrency(Number(d) * n))}</div>)}
+                            </div>
+                        )}
+                        <div className="text-slate-700 dark:text-slate-200">
+                            <MomoCheck data={session.mobile_money} dark={false} detailed />
+                        </div>
+                    </section>
+                )}
 
                 {movements.length > 0 && (
                     <section className={card}>

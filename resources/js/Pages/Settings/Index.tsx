@@ -50,6 +50,7 @@ interface Shop {
     invoice_footer?: string;
     receipt_width?: number;
     receipt_auto_print?: boolean;
+    max_cashier_discount?: string | number | null;
 }
 
 interface Props {
@@ -87,6 +88,7 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
         invoice_footer: shop?.invoice_footer || '',
         receipt_width: shop?.receipt_width === 58 ? 58 : 80,
         receipt_auto_print: shop?.receipt_auto_print ?? true,
+        max_cashier_discount: shop?.max_cashier_discount != null ? String(Number(shop.max_cashier_discount)) : '',
         _method: 'PATCH',
     });
 
@@ -525,6 +527,21 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
                                     <span className="block text-slate-500 dark:text-slate-400">{t.cashRegister.receiptAutoPrintHelp}</span>
                                 </span>
                             </label>
+                            <div>
+                                <label htmlFor="max_cashier_discount" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                                    {t.cashRegister.maxDiscount}
+                                </label>
+                                <input
+                                    id="max_cashier_discount"
+                                    type="number" min="0" max="100" step="any" inputMode="decimal"
+                                    value={data.max_cashier_discount}
+                                    onChange={(e) => setData('max_cashier_discount', e.target.value)}
+                                    placeholder="—"
+                                    className="mt-1 block w-32 rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 focus:border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-300 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200"
+                                />
+                                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{t.cashRegister.maxDiscountHelp}</p>
+                                <InputError message={errors.max_cashier_discount} />
+                            </div>
                         </div>
                     </div>
 

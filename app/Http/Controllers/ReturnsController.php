@@ -53,18 +53,8 @@ class ReturnsController extends Controller
                 $validated['reason'], $validated['notes'] ?? null, $user
             );
 
-            // Remboursé en avoir : ce que la boutique doit rendre reste chez elle, au crédit
-            // du client. La monnaie « à rendre » de la vente n'est alors plus due en espèces.
-            if ($validated['refund_method'] === 'store_credit' && $owedBack > 0) {
-                CustomerCredit::create([
-                    'shop_id' => $sale->shop_id, 'customer_id' => $sale->customer_id, 'user_id' => $user->id,
-                    'sale_id' => $sale->id, 'sale_return_id' => $return->id, 'amount' => $owedBack, 'type' => 'return',
-                    'notes' => "Retour sur la vente {$sale->ticket_number}",
-                ]);
-                $sale->update([
-                    'store_credit_kept' => round((float) $sale->store_credit_kept + $owedBack, 2),
-                    'change_amount' => max(0, round((float) $sale->change_amount - $owedBack, 2)),
-                ]);
+            if ($validated['refund_method'] === 'store_credit') {
+                SaleReturnService::keepAsStoreCredit($sale, $return, $owedBack, $user);
             }
 
             return [$return, $refundAmount];

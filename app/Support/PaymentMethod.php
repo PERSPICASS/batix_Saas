@@ -26,6 +26,9 @@ final class PaymentMethod
      */
     public const SALE = [...self::MONEY, 'multiple', 'credit'];
 
+    /** Les opérateurs mobile money : leurs paiements portent une référence de transaction. */
+    public const MOBILE_MONEY = ['orange_money', 'mtn_momo', 'moov_money', 'wave', 'mobile'];
+
     /** Le seul moyen qui rend la monnaie : on ne rend pas un surplus par Wave. */
     public const CASH = 'cash';
 

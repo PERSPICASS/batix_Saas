@@ -1,7 +1,7 @@
 import Modal from '@/Components/Modal';
 import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
-import { MONEY_METHODS } from '@/utils/paymentMethods';
+import { MOBILE_MONEY_METHODS, MONEY_METHODS } from '@/utils/paymentMethods';
 import { PaymentLine, Settlement, STORE_CREDIT, pressKey, quickAmounts, settle } from '@/utils/checkout';
 import { Delete, Plus, Wallet, X } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -10,6 +10,7 @@ interface Line {
     method: string;
     /** Le texte tapé au pavé, pour garder les zéros. */
     amount: string;
+    reference?: string;
 }
 
 export interface CheckoutResult {
@@ -63,7 +64,11 @@ export default function CheckoutModal({
         setTried(false);
     }, [show, initialCash]);
 
-    const parsed: PaymentLine[] = lines.map((l) => ({ method: l.method, amount: amountOf(l) }));
+    const parsed: PaymentLine[] = lines.map((l) => ({
+        method: l.method,
+        amount: amountOf(l),
+        ...(MOBILE_MONEY_METHODS.includes(l.method) && l.reference?.trim() ? { reference: l.reference.trim() } : {}),
+    }));
     const s = settle(due, parsed);
     const current = lines[active] ?? lines[0];
     const balance = customer?.credit_balance ?? 0;
@@ -179,6 +184,19 @@ export default function CheckoutModal({
                                             )}
                                         </span>
                                     </div>
+                                    {MOBILE_MONEY_METHODS.includes(line.method) && (
+                                        <label className="flex items-center gap-3 border-b border-white/10 px-4 py-2 text-sm">
+                                            <span className="shrink-0 text-slate-400">{t.cashRegister.reference}</span>
+                                            <input
+                                                type="text"
+                                                maxLength={60}
+                                                value={line.reference ?? ''}
+                                                onChange={(e) => setLines((ls) => ls.map((l, j) => (j === i ? { ...l, reference: e.target.value } : l)))}
+                                                placeholder={t.cashRegister.referencePlaceholder}
+                                                className="min-w-0 flex-1 rounded-lg border border-white/15 bg-slate-950 px-3 py-1.5 font-mono text-sm uppercase text-white placeholder:normal-case placeholder:font-sans placeholder-slate-500"
+                                            />
+                                        </label>
+                                    )}
                                     <div className="flex flex-wrap gap-2 p-3">
                                         {methods.map((m) => {
                                             const disabled = m === STORE_CREDIT && !canUseCredit;
@@ -205,7 +223,10 @@ export default function CheckoutModal({
                                     onClick={() => setActive(i)}
                                     className="flex w-full items-center justify-between rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-left hover:bg-white/10"
                                 >
-                                    <span className="font-medium">{labels[line.method]}</span>
+                                    <span className="font-medium">
+                                        {labels[line.method]}
+                                        {line.reference?.trim() && <span className="ml-2 font-mono text-xs uppercase text-slate-400">{line.reference.trim()}</span>}
+                                    </span>
                                     <span className="font-semibold">{formatCurrency(amountOf(line))}</span>
                                 </button>
                             ))}
