@@ -459,6 +459,7 @@ class SaleController extends Controller
         $sale->load([
             'shop', 'user', 'customer', 'items.product.parent', 'items.returns', 'returns',
             'exchangedSale:id,ticket_number', 'replacementSales:id,exchanged_sale_id,ticket_number',
+            'payments:id,sale_id,method,amount,kind,created_at',
         ]);
 
         // Enrichir le product_name des anciens items de déclinaisons qui ne l'ont pas encore

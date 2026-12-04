@@ -75,6 +75,7 @@ interface Sale {
     // Échange : ce qui a payé la vente sans être de l'argent remis ce jour-là.
     exchange_credit?: string;
     store_credit_used?: string;
+    payments?: { id: number; method: string; amount: string; kind: 'sale' | 'credit_repayment'; created_at: string }[];
     store_credit_kept?: string;
     exchanged_sale?: { id: number; ticket_number: string } | null;
     replacement_sales?: { id: number; ticket_number: string }[];
@@ -551,6 +552,21 @@ export default function SalesShow({ sale, auth, shareUrl }: Props) {
                                 {(t.common.payment as Record<string, string>)[displayedSale.payment_method] || displayedSale.payment_method}
                             </span>
                         </div>
+                        {/* Le détail par moyen, dès qu'il y en a plus d'un (paiement mixte,
+                            remboursements de créance). Montants nets de la monnaie rendue. */}
+                        {(displayedSale.payments?.length ?? 0) > 1 && (
+                            <ul className="space-y-1 rounded-lg bg-white/5 px-3 py-2 text-sm">
+                                {displayedSale.payments!.map((p) => (
+                                    <li key={p.id} className="flex justify-between">
+                                        <span className="text-slate-400">
+                                            {(t.common.payment as Record<string, string>)[p.method] ?? p.method}
+                                            {p.kind === 'credit_repayment' && ` · ${new Date(p.created_at).toLocaleDateString()}`}
+                                        </span>
+                                        <span className="text-white"><Currency amount={parseFloat(p.amount)} /></span>
+                                    </li>
+                                ))}
+                            </ul>
+                        )}
                         {/* Comment la vente a été réglée : les avoirs d'abord, puis l'argent réellement
                             remis. `amount_paid` additionne les deux ; affiché tel quel suivi de
                             l'avoir en négatif, il laissait croire à une soustraction. */}
