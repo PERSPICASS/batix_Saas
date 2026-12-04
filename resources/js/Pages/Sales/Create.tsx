@@ -18,9 +18,10 @@ import { formatQuantity, roundQuantity } from '@/utils/quantity';
 import { summarizeMethod } from '@/utils/checkout';
 import { findByCode, useBarcodeWedge } from '@/hooks/useBarcodeWedge';
 import {
-    CashOutModal, CloseRegisterModal, HeldSale, HeldSalesModal, OpenRegisterCard, RegisterOption,
-    SessionSale, SessionSalesModal, SessionSummary, timeOf,
+    CashOutModal, CloseRegisterModal, HeldSale, HeldSalesModal, LastSale, OpenRegisterCard, RegisterOption,
+    SaleDoneModal, SessionSale, SessionSalesModal, SessionSummary, timeOf,
 } from '@/Components/Pos/RegisterPanels';
+import { printReceipt } from '@/utils/printReceipt';
 
 /**
  * Format attendu par la validation `date` de Laravel côté synchronisation.
@@ -109,6 +110,7 @@ interface Props {
     session: SessionSummary | null;
     heldSales: HeldSale[];
     sessionSales?: SessionSale[];
+    receipt?: { width: 58 | 80; auto_print: boolean };
 }
 
 type RegisterPanel = 'held' | 'sales' | 'cashOut' | 'close' | null;
@@ -146,7 +148,7 @@ function stockTone(tile: Tile): 'out' | 'low' | 'ok' {
     return 'ok';
 }
 
-export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange, registers = [], session = null, heldSales = [], sessionSales }: Props) {
+export default function SalesCreate({ shops, customers, products, categories = [], preorder, exchange, registers = [], session = null, heldSales = [], sessionSales, receipt }: Props) {
     const { t, locale } = useLocale();
     const route = useRoute();
     const { formatCurrency, currencySymbol } = useShopSettings();
@@ -377,6 +379,8 @@ export default function SalesCreate({ shops, customers, products, categories = [
             credit_due_date: settlement.remaining > 0 ? dueDate : '',
             store_credit_used: settlement.storeCredit,
             store_credit_kept: keptAsCredit,
+            // La caisse reste à l'écran après la vente (SaleController::afterSale).
+            pos: true,
             lines: exchange
                 ? exchange.lines.map((l) => ({ sale_item_id: l.sale_item_id, quantity: l.quantity, reason: l.reason }))
                 : [],
@@ -467,10 +471,52 @@ export default function SalesCreate({ shops, customers, products, categories = [
         releaseHeld(held);
     };
 
+    // La vente qui vient d'être encaissée : montrée une fois, ticket imprimé si la
+    // boutique le veut. Le ref empêche de la remontrer quand une autre requête renvoie
+    // encore la même valeur.
+    const lastSale = ((props.flash as { lastSale?: LastSale | null } | undefined)?.lastSale) ?? null;
+    const [doneSale, setDoneSale] = useState<LastSale | null>(null);
+    const shownSale = useRef<number | null>(null);
+    const printSale = (id: number) => printReceipt(route('sales.receipt', { sale: id }));
+
+    useEffect(() => {
+        if (!lastSale || shownSale.current === lastSale.id) return;
+        shownSale.current = lastSale.id;
+        setDoneSale(lastSale);
+        if (receipt?.auto_print ?? true) printSale(lastSale.id);
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [lastSale?.id]);
+
+    const nextCustomer = () => {
+        setDoneSale(null);
+        setTimeout(() => searchRef.current?.focus(), 50);
+    };
+
+    // Raccourcis du comptoir. Les fenêtres gèrent elles-mêmes Échap (Modal) et la
+    // fenêtre d'encaissement F9 / Entrée.
+    useEffect(() => {
+        const onKey = (e: KeyboardEvent) => {
+            if (doneSale) {
+                if (e.key === 'F9') { e.preventDefault(); nextCustomer(); }
+                return;
+            }
+            if (checkoutOpen || panel) return;
+            if (e.key === 'F2') { e.preventDefault(); searchRef.current?.focus(); }
+            else if (e.key === 'F4') { e.preventDefault(); if (!exchange && !preorder && !offline) holdSale(); }
+            else if (e.key === 'F9') { e.preventDefault(); if (canSell) openCheckout(); }
+        };
+        window.addEventListener('keydown', onKey);
+        return () => window.removeEventListener('keydown', onKey);
+    });
+
     const openSessionSales = () => {
         setPanel('sales');
         router.reload({ only: ['sessionSales', 'session'] });
     };
+
+    // La barre de session (≈ 5rem) s'ajoute au-dessus : sans la retrancher, le bouton
+    // Encaisser passait sous les boutons flottants.
+    const panelHeight = sessionHere || heldSales.length > 0 ? 'lg:h-[calc(100vh-18.5rem)]' : 'lg:h-[calc(100vh-13.5rem)]';
 
     const serverError = (Object.values(errors) as string[])[0] ?? null;
     const filteredCustomers = customers.filter((c) => matchesSearch(customerSearch, [c.name]));
@@ -596,7 +642,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
 
             <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_380px] xl:grid-cols-[minmax(0,1fr)_420px]">
                 {/* Catalogue */}
-                <section className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/5 lg:h-[calc(100vh-13.5rem)]">
+                <section className={`flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/5 ${panelHeight}`}>
                     <div className="space-y-3 border-b border-white/10 p-4">
                         <div className="flex items-center gap-3 rounded-xl border-2 border-amber-300/70 bg-slate-950/60 px-4 py-3 focus-within:border-amber-300">
                             <Search className="size-5 shrink-0 text-slate-400" />
@@ -696,11 +742,14 @@ export default function SalesCreate({ shops, customers, products, categories = [
                             </div>
                         )}
                     </div>
-                    <p className="border-t border-white/10 px-4 py-2 text-xs text-slate-400">{t.sales.pos.tapHint}</p>
+                    <p className="flex flex-wrap justify-between gap-x-4 gap-y-1 border-t border-white/10 px-4 py-2 text-xs text-slate-400">
+                        <span>{t.sales.pos.tapHint}</span>
+                        <span className="hidden lg:inline">{t.cashRegister.shortcuts}</span>
+                    </p>
                 </section>
 
                 {/* Ticket */}
-                <aside className="flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/5 lg:sticky lg:top-4 lg:h-[calc(100vh-13.5rem)]">
+                <aside className={`flex min-h-0 flex-col rounded-2xl border border-white/10 bg-white/5 lg:sticky lg:top-4 ${panelHeight}`}>
                     <div className="flex items-center justify-between border-b border-white/10 px-5 py-4">
                         <p className="text-lg font-semibold text-white">
                             {t.sales.pos.ticket}
@@ -928,6 +977,8 @@ export default function SalesCreate({ shops, customers, products, categories = [
                 serverError={serverError}
                 onValidate={onValidate}
             />
+
+            <SaleDoneModal sale={doneSale} onClose={nextCustomer} onPrint={() => doneSale && printSale(doneSale.id)} />
 
             <HeldSalesModal
                 show={panel === 'held'}

@@ -5,7 +5,7 @@ import { useLocale } from '@/contexts/LocaleContext';
 import { useRoute } from '@/utils/route';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
-import { Plus } from 'lucide-react';
+import { FileBarChart, Plus } from 'lucide-react';
 
 interface SessionRow {
     id: number;
@@ -51,6 +51,15 @@ export default function CashRegistersIndex({ sessions, registers, canManage }: P
     return (
         <AuthenticatedLayout header={<h1 className="text-xl font-semibold text-slate-900 dark:text-white">{t.cashRegister.history}</h1>}>
             <Head title={t.cashRegister.history} />
+
+            {canManage && (
+                <div className="mb-4 flex justify-end">
+                    <Link href={route('cash-registers.z-report')} className="inline-flex items-center gap-2 rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-amber-200">
+                        <FileBarChart className="size-4" />
+                        {t.cashRegister.zReport}
+                    </Link>
+                </div>
+            )}
 
             <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_320px]">
                 <section className={`${card} overflow-x-auto p-0`}>

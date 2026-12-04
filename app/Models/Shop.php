@@ -31,6 +31,8 @@ class Shop extends Model
         'default_tax_rate',
         'invoice_prefix',
         'invoice_footer',
+        'receipt_width',
+        'receipt_auto_print',
         'is_active',
         'fne_enabled',
         'fne_environment',
@@ -55,6 +57,8 @@ class Shop extends Model
         'fne_enabled' => 'boolean',
         'fne_api_key' => 'encrypted',
         'fne_sticker_warning' => 'boolean',
+        'receipt_width' => 'integer',
+        'receipt_auto_print' => 'boolean',
     ];
 
     protected static function boot()

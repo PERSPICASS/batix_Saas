@@ -7,6 +7,7 @@ use App\Models\CashRegister;
 use App\Models\Expense;
 use App\Models\HeldSale;
 use App\Models\RegisterSession;
+use App\Models\Sale;
 use App\Models\Shop;
 use App\Services\ActivityLogger;
 use Illuminate\Database\QueryException;
@@ -176,6 +177,9 @@ class CashRegisterController extends Controller
     /** Le rapport de clôture (ou l'état en cours d'une session ouverte). */
     public function show(string $code_user, RegisterSession $session): Response
     {
+        // Un caissier ne voit que ses propres sessions ; le gérant voit toute la boutique.
+        abort_unless($this->canManage() || $session->opened_by === Auth::id(), 403);
+
         $session->load('register:id,name');
 
         $sales = $session->sales()
@@ -196,6 +200,7 @@ class CashRegisterController extends Controller
         $shop = $this->activeShop();
 
         $sessions = RegisterSession::where('shop_id', $shop->id)
+            ->when(!$this->canManage(), fn ($q) => $q->where('opened_by', Auth::id()))
             ->with('register:id,name')
             ->latest('opened_at')
             ->paginate(30)
@@ -205,6 +210,70 @@ class CashRegisterController extends Controller
             'sessions' => $sessions,
             'registers' => $shop->cashRegisters()->orderBy('name')->get(['id', 'name', 'is_active']),
             'canManage' => $this->canManage(),
+        ]);
+    }
+
+    /**
+     * Le rapport Z : la journée de la boutique, toutes caisses et sessions confondues.
+     *
+     * Une session appartient au jour de son ouverture (celle qui passe minuit reste sur
+     * le jour où elle a commencé). Les ventes du jour sans session (API, appli mobile,
+     * hors ligne sans caisse ouverte) sont montrées à part : elles ne sont dans aucun
+     * tiroir, mais le chiffre de la journée doit les compter.
+     */
+    public function zReport(Request $request): Response
+    {
+        abort_unless($this->canManage(), 403);
+        $shop = $this->activeShop();
+
+        $validated = $request->validate(['date' => 'nullable|date_format:Y-m-d']);
+        $day = isset($validated['date']) ? \Carbon\Carbon::createFromFormat('Y-m-d', $validated['date'])->startOfDay() : now()->startOfDay();
+
+        $sessions = RegisterSession::where('shop_id', $shop->id)
+            ->whereBetween('opened_at', [$day, $day->copy()->endOfDay()])
+            ->with('register:id,name')
+            ->orderBy('opened_at')
+            ->get();
+
+        $rows = $sessions->map(function (RegisterSession $s) {
+            return $this->summary($s) + [
+                'revenue' => round((float) $s->sales()->where('status', '!=', 'cancelled')->sum('total'), 2),
+            ];
+        });
+
+        $byMethod = [];
+        foreach ($rows as $row) {
+            foreach ($row['totals_by_method'] as $method => $amount) {
+                $byMethod[$method] = round(($byMethod[$method] ?? 0) + $amount, 2);
+            }
+        }
+
+        $closed = $rows->whereNotNull('closed_at');
+        $outside = Sale::where('shop_id', $shop->id)
+            ->whereNull('register_session_id')
+            ->where('status', '!=', 'cancelled')
+            ->whereBetween('sale_date', [$day, $day->copy()->endOfDay()]);
+
+        return Inertia::render('CashRegisters/ZReport', [
+            'date' => $day->toDateString(),
+            'shop' => ['id' => $shop->id, 'name' => $shop->name],
+            'sessions' => $rows->values(),
+            'totals' => [
+                'sales_count' => $rows->sum('sales_count'),
+                'revenue' => round($rows->sum('revenue'), 2),
+                'by_method' => $byMethod,
+                'opening_float' => round($rows->sum('opening_float'), 2),
+                'cash_out' => round($rows->sum('cash_out'), 2),
+                'cash_refunds' => round($rows->sum('cash_refunds'), 2),
+                'expected_cash' => round($closed->sum('expected_cash'), 2),
+                'counted_cash' => round($closed->sum('counted_cash'), 2),
+                'difference' => round($closed->sum('counted_cash') - $closed->sum('expected_cash'), 2),
+                'open_sessions' => $rows->whereNull('closed_at')->count(),
+            ],
+            'outside' => [
+                'count' => (clone $outside)->count(),
+                'revenue' => round((float) (clone $outside)->sum('total'), 2),
+            ],
         ]);
     }
 

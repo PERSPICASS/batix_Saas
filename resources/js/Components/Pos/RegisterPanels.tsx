@@ -318,3 +318,48 @@ export function SessionSalesModal({ show, onClose, sales, session }: { show: boo
         </Panel>
     );
 }
+
+export interface LastSale {
+    id: number;
+    ticket_number: string;
+    total: number;
+    change: number;
+    remaining: number;
+    store_credit_kept: number;
+}
+
+/** Après l'encaissement : la monnaie à rendre en grand, le ticket, le client suivant. */
+export function SaleDoneModal({ sale, onClose, onPrint }: { sale: LastSale | null; onClose: () => void; onPrint: () => void }) {
+    const { t } = useLocale();
+    const { formatCurrency } = useShopSettings();
+
+    return (
+        <Panel show={sale !== null} onClose={onClose} title={sale ? `${t.cashRegister.saleDone} · ${sale.ticket_number}` : ''}>
+            {sale && (
+                <div className="space-y-5">
+                    <div className="rounded-2xl bg-amber-300/10 p-6 text-center">
+                        {sale.change > 0 ? (
+                            <>
+                                <p className="text-sm uppercase tracking-wide text-amber-200">{t.cashRegister.changeDue}</p>
+                                <p className="mt-1 text-5xl font-extrabold tabular-nums text-amber-300">{formatCurrency(sale.change)}</p>
+                            </>
+                        ) : (
+                            <p className="text-lg font-semibold text-slate-200">{t.cashRegister.noChange}</p>
+                        )}
+                        <p className="mt-2 text-sm text-slate-400">{t.cashRegister.total} : {formatCurrency(sale.total)}</p>
+                    </div>
+                    {sale.remaining > 0 && <p className="text-center text-sm font-medium text-rose-300">{t.cashRegister.remainingDue(formatCurrency(sale.remaining))}</p>}
+                    {sale.store_credit_kept > 0 && <p className="text-center text-sm font-medium text-emerald-300">{t.cashRegister.keptCredit(formatCurrency(sale.store_credit_kept))}</p>}
+                    <div className="grid grid-cols-2 gap-3">
+                        <button type="button" onClick={onPrint} className="rounded-xl border border-white/15 py-3 font-semibold text-slate-100 hover:bg-white/10">
+                            {t.cashRegister.printReceipt}
+                        </button>
+                        <button type="button" autoFocus onClick={onClose} className={primary}>
+                            {t.cashRegister.newSale}
+                        </button>
+                    </div>
+                </div>
+            )}
+        </Panel>
+    );
+}

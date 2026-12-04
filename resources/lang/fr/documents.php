@@ -42,6 +42,12 @@ return [
 
     'amount_paid' => 'Payé',
     'change' => 'Rendu',
+    'paid_by' => 'Réglé par',
+    'payment_methods' => [
+        'cash' => 'Espèces', 'card' => 'Carte', 'transfer' => 'Virement', 'check' => 'Chèque',
+        'mobile' => 'Mobile money', 'orange_money' => 'Orange Money', 'mtn_momo' => 'MTN MoMo',
+        'moov_money' => 'Moov Money', 'wave' => 'Wave', 'unspecified' => 'Autre',
+    ],
     'exchange_of' => 'Échange de la vente :number',
     'exchange_credit' => "Réglé par l'avoir de l'échange",
     'store_credit_used' => 'Réglé par avoir client',
