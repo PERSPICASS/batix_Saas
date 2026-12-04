@@ -81,3 +81,38 @@ export function pressKey(current: string, key: string): string {
     const trimmed = next.replace(/^0+(?=\d)/, '');
     return trimmed.length > 12 ? current : trimmed;
 }
+
+/** Le barème de fidélité de la boutique (SaleController::create, prop `loyalty`). */
+export interface LoyaltyRules {
+    /** 1 point par tranche de ce montant payée. */
+    earn_per: number;
+    /** Ce que vaut 1 point. */
+    point_value: number;
+    /** Le minimum de points pour en utiliser. */
+    min_redeem: number;
+}
+
+/**
+ * Le plus de points utilisables sur cette vente : le solde du client, sans payer plus
+ * que ce qui reste dû. 0 si cela n'atteint pas le minimum. Miroir de
+ * LoyaltyService::redeemAmount.
+ */
+export function maxRedeemablePoints(balance: number, rules: LoyaltyRules, due: number): number {
+    if (!(rules.point_value > 0) || !(due > 0)) return 0;
+    const max = Math.min(Math.floor(balance), Math.floor(due / rules.point_value + 1e-9));
+    return max >= rules.min_redeem ? max : 0;
+}
+
+/** Pourquoi ces points ne peuvent pas être utilisés, ou null s'ils le peuvent. */
+export function loyaltyProblem(points: number, balance: number, rules: LoyaltyRules, due: number): 'min' | 'balance' | 'due' | null {
+    if (points <= 0) return null;
+    if (points < rules.min_redeem) return 'min';
+    if (points > balance) return 'balance';
+    if (cents(points * rules.point_value) > cents(due) + 0.005) return 'due';
+    return null;
+}
+
+/** Les points que rapporte ce montant payé (LoyaltyService::earnedFor). */
+export function pointsEarned(paid: number, rules: LoyaltyRules): number {
+    return rules.earn_per > 0 ? Math.floor(Math.max(0, paid) / rules.earn_per + 1e-9) : 0;
+}

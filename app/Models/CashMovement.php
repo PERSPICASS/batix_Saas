@@ -11,7 +11,7 @@ class CashMovement extends Model
 {
     use BelongsToShop;
 
-    protected $fillable = ['shop_id', 'register_session_id', 'user_id', 'type', 'amount', 'reason', 'expense_id'];
+    protected $fillable = ['shop_id', 'register_session_id', 'user_id', 'type', 'amount', 'reason', 'expense_id', 'approved_by'];
 
     protected $casts = ['amount' => 'decimal:2'];
 

@@ -25,6 +25,10 @@ class ProfileController extends Controller
             // Le pays n'est pas partagé par HandleInertiaRequests : il ne sert qu'ici,
             // inutile de le joindre au payload de chaque page.
             'country' => $request->user()->country,
+            // Le code PIN qui valide les actions d'un caissier : pour le gérant et l'admin.
+            'approvalPin' => \App\Services\ManagerApproval::needed($request->user())
+                ? null
+                : ['has_pin' => $request->user()->approval_pin !== null],
         ]);
     }
 

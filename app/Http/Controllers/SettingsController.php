@@ -75,6 +75,10 @@ class SettingsController extends Controller
             'receipt_width' => 'sometimes|integer|in:58,80',
             'receipt_auto_print' => 'sometimes|boolean',
             'max_cashier_discount' => 'nullable|numeric|min:0|max:100',
+            'loyalty_enabled' => 'sometimes|boolean',
+            'loyalty_earn_per' => 'sometimes|numeric|min:1|max:100000000',
+            'loyalty_point_value' => 'sometimes|numeric|gt:0|max:100000000',
+            'loyalty_min_redeem' => 'sometimes|integer|min:1|max:1000000',
         ]);
 
         // Gérer l'upload du logo

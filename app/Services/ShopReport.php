@@ -285,7 +285,9 @@ class ShopReport
      */
     public function paymentMethods(array $ids, CarbonInterface $start, CarbonInterface $end): array
     {
-        $byCredit = '(CASE WHEN sales.exchange_credit + sales.store_credit_used > sales.original_total THEN sales.original_total ELSE sales.exchange_credit + sales.store_credit_used END)';
+        // Les points de fidélité dépensés aussi : pas un franc n'est entré dans la caisse.
+        $credits = 'sales.exchange_credit + sales.store_credit_used + sales.loyalty_amount';
+        $byCredit = "(CASE WHEN {$credits} > sales.original_total THEN sales.original_total ELSE {$credits} END)";
         $methods = [];
         $add = function (string $method, int $count, float $revenue) use (&$methods) {
             $methods[$method] ??= ['method' => $method, 'count' => 0, 'revenue' => 0.0];

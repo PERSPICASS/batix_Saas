@@ -34,6 +34,10 @@ class Shop extends Model
         'receipt_width',
         'receipt_auto_print',
         'max_cashier_discount',
+        'loyalty_enabled',
+        'loyalty_earn_per',
+        'loyalty_point_value',
+        'loyalty_min_redeem',
         'is_active',
         'fne_enabled',
         'fne_environment',
@@ -61,6 +65,10 @@ class Shop extends Model
         'receipt_width' => 'integer',
         'receipt_auto_print' => 'boolean',
         'max_cashier_discount' => 'decimal:2',
+        'loyalty_enabled' => 'boolean',
+        'loyalty_earn_per' => 'decimal:2',
+        'loyalty_point_value' => 'decimal:2',
+        'loyalty_min_redeem' => 'integer',
     ];
 
     protected static function boot()

@@ -22,7 +22,7 @@ class RegisterSession extends Model
 
     protected $fillable = [
         'shop_id', 'cash_register_id', 'opened_by', 'opened_by_name', 'opened_at', 'opening_float',
-        'closed_by', 'closed_by_name', 'closed_at', 'expected_cash', 'counted_cash', 'closing_notes', 'counted_breakdown',
+        'closed_by', 'closed_by_name', 'closed_at', 'expected_cash', 'counted_cash', 'closing_notes', 'counted_breakdown', 'display_code',
     ];
 
     protected $casts = [
@@ -37,6 +37,11 @@ class RegisterSession extends Model
     public function register(): BelongsTo
     {
         return $this->belongsTo(CashRegister::class, 'cash_register_id');
+    }
+
+    public function shop(): BelongsTo
+    {
+        return $this->belongsTo(Shop::class);
     }
 
     public function sales(): HasMany

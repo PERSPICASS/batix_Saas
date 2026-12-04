@@ -60,6 +60,8 @@ return [
     'generic_without_identifier' => ':action · :subject',
 
     'messages' => [
+        'manager_approval' => ':manager approved for :cashier: :action :context',
+        'manager_approved_discount' => 'Discount over the cap approved by :manager on sale :ticket',
         'preorder_batch_created' => 'Pre-order(s) created for: :products',
         'preorder_status_changed' => 'Status changed: :old → :new',
         'preorder_to_sale' => 'Converted to sale: :product',
@@ -85,5 +87,12 @@ return [
         'logout' => 'Logged out of the platform',
         'lock' => 'Screen locked',
         'unlock' => 'Screen unlocked',
+    ],
+
+    'approval_actions' => [
+        'discount' => 'discount over the cap',
+        'return' => 'refund',
+        'cash_out' => 'cash-out',
+        'remove_line' => 'line removal',
     ],
 ];
