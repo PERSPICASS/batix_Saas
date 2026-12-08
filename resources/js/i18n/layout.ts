@@ -2,6 +2,16 @@ export const layout = {
     fr: {
         searchMenu: 'Rechercher un menu...',
         noMenuMatch: 'Aucun menu ne correspond.',
+        // Groupes du menu latéral
+        navGroups: {
+            sales: 'Ventes & caisse',
+            invoicing: 'Facturation',
+            catalog: 'Catalogue',
+            stock: 'Stock',
+            purchasing: 'Achats & dépenses',
+            insights: 'Analyses',
+            admin: 'Administration',
+        },
         brandSubtitle: 'Gestion moderne de quincaillerie',
         loading: 'Chargement...',
         closeMenu: 'Fermer le menu',
@@ -53,6 +63,15 @@ export const layout = {
     en: {
         searchMenu: 'Search a menu...',
         noMenuMatch: 'No menu matches.',
+        navGroups: {
+            sales: 'Sales & checkout',
+            invoicing: 'Invoicing',
+            catalog: 'Catalog',
+            stock: 'Stock',
+            purchasing: 'Purchasing & expenses',
+            insights: 'Insights',
+            admin: 'Administration',
+        },
         brandSubtitle: 'Modern hardware store management',
         loading: 'Loading...',
         closeMenu: 'Close menu',
