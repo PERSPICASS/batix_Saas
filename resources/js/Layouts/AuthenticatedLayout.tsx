@@ -3,6 +3,7 @@ import {
     PropsWithChildren,
     ReactNode,
     useEffect,
+    useLayoutEffect,
     useRef,
     useState,
 } from 'react';
@@ -58,6 +59,29 @@ import { clearAiChatSession } from '@/utils/aiChatSession';
 import ReviewModal, { type MyReview } from '@/Components/ReviewModal';
 import { useLocale } from '@/contexts/LocaleContext';
 
+/**
+ * Groupes du menu latéral, dans leur ordre d'affichage. Une entrée sans groupe (tableau de
+ * bord, vue d'ensemble, tout le menu plateforme) reste à plat, au-dessus des groupes.
+ */
+type NavGroup = 'sales' | 'invoicing' | 'catalog' | 'stock' | 'purchasing' | 'insights' | 'admin';
+
+const NAV_GROUPS: Array<{ id: NavGroup; icon: typeof ShoppingCart }> = [
+    { id: 'sales', icon: ShoppingCart },
+    { id: 'invoicing', icon: FileText },
+    { id: 'catalog', icon: Box },
+    { id: 'stock', icon: Boxes },
+    { id: 'purchasing', icon: Truck },
+    { id: 'insights', icon: BarChart3 },
+    { id: 'admin', icon: Settings },
+];
+
+const OPEN_GROUPS_KEY = 'sidebar.openGroups';
+
+// Le layout est remonté à chaque navigation (aucun layout persistant) : l'état des groupes
+// ouverts vit donc dans localStorage. Lu dans un effet de mise en page, jamais à
+// l'initialisation du state — le rendu serveur n'a pas localStorage, et le lire plus tôt
+// casserait l'hydratation. useLayoutEffect s'exécute avant la peinture : pas de clignotement.
+const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
 
 export default function Authenticated({
     header,
@@ -93,6 +117,19 @@ export default function Authenticated({
     // Les classes qui fixent le menu à partir de lg ; vides quand il se replie partout.
     const lgHidden = hideSidebar ? '' : 'lg:hidden';
     const [menuSearch, setMenuSearch] = useState('');
+    // Groupes ouverts par l'utilisateur (mémorisés) ; le groupe de la page en cours est
+    // ouvert d'office, sauf si on le referme pendant qu'on est sur la page.
+    const [storedOpenGroups, setStoredOpenGroups] = useState<NavGroup[]>([]);
+    const [activeGroupClosed, setActiveGroupClosed] = useState(false);
+    useIsomorphicLayoutEffect(() => {
+        try {
+            const raw = window.localStorage.getItem(OPEN_GROUPS_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            if (Array.isArray(parsed)) setStoredOpenGroups(parsed);
+        } catch {
+            // Stockage indisponible ou corrompu : on repart des groupes fermés.
+        }
+    }, []);
     const [reviewOpen, setReviewOpen] = useState(false);
     const myReview = (page.props.myReview as MyReview | null) ?? null;
     const [userMenuOpen, setUserMenuOpen] = useState(false);
@@ -279,6 +316,7 @@ export default function Authenticated({
             {
                 label: t.nav.shops,
                 href: buildRoute('shops.index'),
+                group: 'admin' as NavGroup,
                 active: route().current('shops.*') && !route().current('shops.overview*'),
                 icon: Store,
                 module: 'shops',
@@ -286,6 +324,7 @@ export default function Authenticated({
             {
                 label: t.nav.products,
                 href: buildRoute('products.index'),
+                group: 'catalog' as NavGroup,
                 active: route().current('products.*'),
                 icon: Box,
                 module: 'products',
@@ -294,6 +333,7 @@ export default function Authenticated({
             {
                 label: t.nav.categories,
                 href: buildRoute('categories.index'),
+                group: 'catalog' as NavGroup,
                 active: route().current('categories.*'),
                 icon: Folder,
                 module: 'categories',
@@ -301,6 +341,7 @@ export default function Authenticated({
             {
                 label: t.nav.subcategories,
                 href: buildRoute('subcategories.index'),
+                group: 'catalog' as NavGroup,
                 active: route().current('subcategories.*'),
                 icon: FolderTree,
                 module: 'categories',
@@ -308,6 +349,7 @@ export default function Authenticated({
             {
                 label: t.nav.stocks,
                 href: buildRoute('stocks.index'),
+                group: 'stock' as NavGroup,
                 active: route().current('stocks.*'),
                 icon: Boxes,
                 module: 'stocks',
@@ -315,6 +357,7 @@ export default function Authenticated({
             {
                 label: t.nav.stockTransfers,
                 href: buildRoute('stock-transfers.index'),
+                group: 'stock' as NavGroup,
                 active: route().current('stock-transfers.*'),
                 icon: ArrowRightLeft,
                 module: 'stocks',
@@ -322,6 +365,7 @@ export default function Authenticated({
             {
                 label: t.nav.inventory,
                 href: buildRoute('inventory.index'),
+                group: 'stock' as NavGroup,
                 active: route().current('inventory.*'),
                 icon: ClipboardList,
                 module: 'inventory',
@@ -329,6 +373,7 @@ export default function Authenticated({
             {
                 label: t.nav.purchases,
                 href: buildRoute('purchases.index'),
+                group: 'purchasing' as NavGroup,
                 active: route().current('purchases.*'),
                 icon: ShoppingCart,
                 module: 'purchases',
@@ -336,6 +381,7 @@ export default function Authenticated({
             {
                 label: t.nav.expenses,
                 href: buildRoute('expenses.index'),
+                group: 'purchasing' as NavGroup,
                 active: route().current('expenses.*'),
                 icon: TrendingDown,
                 module: 'expenses',
@@ -343,6 +389,7 @@ export default function Authenticated({
             {
                 label: t.nav.sales,
                 href: buildRoute('sales.index'),
+                group: 'sales' as NavGroup,
                 active: route().current('sales.*') && !route().current('sales.credits*'),
                 icon: ShoppingCart,
                 module: 'sales',
@@ -350,6 +397,7 @@ export default function Authenticated({
             {
                 label: t.nav.credits,
                 href: buildRoute('sales.credits'),
+                group: 'sales' as NavGroup,
                 active: route().current('sales.credits*'),
                 icon: CreditCard,
                 module: 'credits',
@@ -357,6 +405,7 @@ export default function Authenticated({
             {
                 label: t.nav.registerSessions,
                 href: buildRoute('cash-registers.sessions.index'),
+                group: 'sales' as NavGroup,
                 active: route().current('cash-registers.*') && !route().current('cash-registers.live'),
                 icon: Calculator,
                 module: 'cash_register',
@@ -364,6 +413,7 @@ export default function Authenticated({
             ...(isAccountAdmin || user?.role === 'manager' ? [{
                 label: t.nav.liveRegisters,
                 href: buildRoute('cash-registers.live'),
+                group: 'sales' as NavGroup,
                 active: route().current('cash-registers.live'),
                 icon: Activity,
                 module: 'cash_register',
@@ -371,6 +421,7 @@ export default function Authenticated({
             ...(isCashier() ? [] : [{
                 label: t.nav.returnedInventory,
                 href: buildRoute('returned-inventory.index'),
+                group: 'sales' as NavGroup,
                 active: route().current('returned-inventory.*'),
                 icon: ClipboardList,
                 module: 'returned_inventory',
@@ -378,6 +429,7 @@ export default function Authenticated({
             {
                 label: t.nav.suppliers,
                 href: buildRoute('suppliers.index'),
+                group: 'purchasing' as NavGroup,
                 active: route().current('suppliers.*'),
                 icon: Truck,
                 module: 'suppliers',
@@ -385,6 +437,7 @@ export default function Authenticated({
             {
                 label: t.nav.users,
                 href: buildRoute('users.index'),
+                group: 'admin' as NavGroup,
                 active: route().current('users.*'),
                 icon: Users,
                 module: 'users',
@@ -392,6 +445,7 @@ export default function Authenticated({
             ...(isAdmin() ? [{
                 label: t.nav.permissions,
                 href: buildRoute('permissions.index'),
+                group: 'admin' as NavGroup,
                 active: route().current('permissions.*'),
                 icon: Shield,
                 module: null,
@@ -399,6 +453,7 @@ export default function Authenticated({
             {
                 label: t.nav.customers,
                 href: buildRoute('customers.index'),
+                group: 'sales' as NavGroup,
                 active: route().current('customers.*'),
                 icon: User,
                 module: 'customers',
@@ -406,6 +461,7 @@ export default function Authenticated({
             {
                 label: t.nav.quotes,
                 href: buildRoute('quotes.index'),
+                group: 'invoicing' as NavGroup,
                 active: route().current('quotes.*'),
                 icon: Receipt,
                 module: 'quotes',
@@ -413,29 +469,33 @@ export default function Authenticated({
             ...(isCashier() ? [] : [{
                 label: t.nav.preorders,
                 href: buildRoute('preorders.index'),
+                group: 'invoicing' as NavGroup,
                 active: route().current('preorders.*'),
                 icon: Calendar,
                 module: 'preorders',
             }]),
             ...(isCashier() ? [] : [{
-                label: t.nav.recurringInvoices,
-                href: buildRoute('recurring-invoices.index'),
-                active: route().current('recurring-invoices.*'),
-                icon: Receipt,
-                module: 'recurring_invoices',
-            }]),
-            ...(isCashier() ? [] : [{
                 label: t.nav.invoices,
                 href: buildRoute('invoices.index'),
+                group: 'invoicing' as NavGroup,
                 active: route().current('invoices.*'),
                 icon: FileText,
                 module: 'invoices',
+            }]),
+            ...(isCashier() ? [] : [{
+                label: t.nav.recurringInvoices,
+                href: buildRoute('recurring-invoices.index'),
+                group: 'invoicing' as NavGroup,
+                active: route().current('recurring-invoices.*'),
+                icon: Receipt,
+                module: 'recurring_invoices',
             }]),
             // Les avoirs relèvent du module `invoices` : émettre un avoir fait partie de
             // la facturation, et aucun module de permission dédié n'a été créé.
             ...(isCashier() ? [] : [{
                 label: t.nav.creditNotes,
                 href: buildRoute('credit-notes.index'),
+                group: 'invoicing' as NavGroup,
                 active: route().current('credit-notes.*'),
                 icon: ReceiptText,
                 module: 'invoices',
@@ -443,6 +503,7 @@ export default function Authenticated({
             {
                 label: t.nav.analytics,
                 href: buildRoute('analytics.index'),
+                group: 'insights' as NavGroup,
                 active: route().current('analytics.*'),
                 icon: BarChart3,
                 module: 'analytics',
@@ -450,6 +511,7 @@ export default function Authenticated({
             {
                 label: t.nav.history,
                 href: buildRoute('activity-logs.index'),
+                group: 'insights' as NavGroup,
                 active: route().current('activity-logs.*'),
                 icon: History,
                 module: 'activity_logs',
@@ -457,6 +519,7 @@ export default function Authenticated({
             {
                 label: t.nav.settings,
                 href: buildRoute('settings.index'),
+                group: 'admin' as NavGroup,
                 active: route().current('settings.*'),
                 icon: Settings,
                 module: 'settings',
@@ -464,22 +527,15 @@ export default function Authenticated({
             ...(isSuperAdmin ? [{
                 label: t.apiTokens.title,
                 href: buildRoute('api-tokens.index'),
+                group: 'admin' as NavGroup,
                 active: route().current('api-tokens.*'),
                 icon: Key,
                 module: null,
             }] : []),
-            ...(user && (user as any).role !== 'admin_platforme'
-                ? [{
-                label: t.nav.profile,
-                href: buildRoute('profile.edit'),
-                active: route().current('profile.*'),
-                icon: Settings,
-                module: null,
-            }]
-            : []),
             ...(isCashier() ? [] : [{
                 label: t.nav.billing,
                 href: buildRoute('billing.index'),
+                group: 'admin' as NavGroup,
                 active: route().current('billing.*'),
                 icon: Receipt,
                 module: null,
@@ -487,10 +543,37 @@ export default function Authenticated({
         ]),
     ];
 
-    const navItems = allNavItems.filter(item => {
-        if (!item.module) return true;
-        return canViewModule(item.module);
-    });
+    const navItems = (allNavItems as Array<(typeof allNavItems)[number] & { group?: NavGroup; badge?: number | null }>)
+        .filter(item => {
+            if (!item.module) return true;
+            return canViewModule(item.module);
+        });
+
+    const ungroupedItems = navItems.filter((item) => !item.group);
+    // Un groupe dont les permissions masquent toutes les entrées disparaît.
+    const groupedSections = NAV_GROUPS
+        .map((group) => ({ ...group, items: navItems.filter((item) => item.group === group.id) }))
+        .filter((group) => group.items.length > 0);
+    const activeGroup = navItems.find((item) => item.active && item.group)?.group ?? null;
+
+    const isGroupOpen = (id: NavGroup) =>
+        id === activeGroup ? !activeGroupClosed : storedOpenGroups.includes(id);
+
+    const toggleGroup = (id: NavGroup) => {
+        if (id === activeGroup) {
+            setActiveGroupClosed((closed) => !closed);
+            return;
+        }
+        const next = storedOpenGroups.includes(id)
+            ? storedOpenGroups.filter((g) => g !== id)
+            : [...storedOpenGroups, id];
+        setStoredOpenGroups(next);
+        try {
+            window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(next));
+        } catch {
+            // Sans stockage, le groupe reste ouvert jusqu'à la prochaine page.
+        }
+    };
 
     // Recherche insensible à la casse ET aux accents : « depot » doit trouver « Dépôts »,
     // « categorie » trouver « Catégories ». C'est la première chose qu'on tape.
@@ -503,6 +586,34 @@ export default function Authenticated({
     const visibleNavItems = needle
         ? navItems.filter((item) => fold(item.label).includes(needle))
         : navItems;
+
+    const renderNavLink = (item: (typeof navItems)[number]) => (
+        <Link
+            key={item.label}
+            href={item.href}
+            className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${
+                item.active
+                    ? 'bg-amber-300 text-slate-950'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
+            }`}
+            onClick={() => {
+                setMobileSidebarOpen(false);
+                setMenuSearch('');
+            }}
+        >
+            <span className="flex items-center gap-3">
+                <item.icon className="size-4" />
+                {item.label}
+            </span>
+            {item.badge ? (
+                <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                    {item.badge}
+                </span>
+            ) : (
+                <ChevronRight className="size-4 opacity-60" />
+            )}
+        </Link>
+    );
 
     return (
         <div className="min-h-screen bg-white text-slate-900 dark:bg-slate-950 dark:text-slate-100">
@@ -562,33 +673,48 @@ export default function Authenticated({
                                     {t.layout.noMenuMatch}
                                 </p>
                             )}
-                            {visibleNavItems.map((item) => (
-                                <Link
-                                    key={item.label}
-                                    href={item.href}
-                                    className={`group flex items-center justify-between rounded-xl px-3 py-2.5 text-sm transition ${
-                                        item.active
-                                            ? 'bg-amber-300 text-slate-950'
-                                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/10 dark:hover:text-white'
-                                    }`}
-                                    onClick={() => {
-                                        setMobileSidebarOpen(false);
-                                        setMenuSearch('');
-                                    }}
-                                >
-                                    <span className="flex items-center gap-3">
-                                        <item.icon className="size-4" />
-                                        {item.label}
-                                    </span>
-                                    {(item as any).badge ? (
-                                        <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
-                                            {(item as any).badge}
-                                        </span>
-                                    ) : (
-                                        <ChevronRight className="size-4 opacity-60" />
-                                    )}
-                                </Link>
-                            ))}
+                            {/* Pendant une recherche, liste à plat : on cherche une entrée, pas un groupe. */}
+                            {(needle ? visibleNavItems : ungroupedItems).map(renderNavLink)}
+
+                            {!needle && groupedSections.map((group) => {
+                                const open = isGroupOpen(group.id);
+                                // Groupe fermé : son badge (stock bas) remonte sur l'en-tête.
+                                const badge = group.items.reduce((sum, item) => sum + (item.badge ?? 0), 0);
+                                const containsActive = group.id === activeGroup;
+
+                                return (
+                                    <div key={group.id} className="pt-1">
+                                        <button
+                                            type="button"
+                                            onClick={() => toggleGroup(group.id)}
+                                            aria-expanded={open}
+                                            className={`flex w-full items-center justify-between rounded-xl px-3 py-2.5 text-sm font-medium transition hover:bg-slate-100 dark:hover:bg-white/10 ${
+                                                containsActive && !open
+                                                    ? 'text-amber-600 dark:text-amber-300'
+                                                    : 'text-slate-700 dark:text-slate-200'
+                                            }`}
+                                        >
+                                            <span className="flex items-center gap-3">
+                                                <group.icon className="size-4" />
+                                                {t.layout.navGroups[group.id]}
+                                            </span>
+                                            <span className="flex items-center gap-2">
+                                                {!open && badge > 0 && (
+                                                    <span className="rounded-full bg-rose-500 px-1.5 py-0.5 text-[10px] font-bold text-white">
+                                                        {badge}
+                                                    </span>
+                                                )}
+                                                <ChevronDown className={`size-4 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} />
+                                            </span>
+                                        </button>
+                                        {open && (
+                                            <div className="ml-4 mt-1 space-y-1 border-l border-slate-200 pl-2 dark:border-white/10">
+                                                {group.items.map(renderNavLink)}
+                                            </div>
+                                        )}
+                                    </div>
+                                );
+                            })}
                         </nav>
                     </div>
 
