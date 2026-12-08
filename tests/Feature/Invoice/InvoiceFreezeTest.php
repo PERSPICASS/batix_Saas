@@ -252,6 +252,29 @@ class InvoiceFreezeTest extends TestCase
         $this->assertSame('sent', $invoice->fresh()->status);
     }
 
+    /**
+     * Mail::to(null) threw a 500 after the draft had already been issued and its stock
+     * released, so the user saw an error for an invoice that was in fact out, and every
+     * retry crashed again. A customer without an email still gets an issued invoice.
+     */
+    public function test_sending_to_a_customer_without_email_issues_without_crashing(): void
+    {
+        \Illuminate\Support\Facades\Mail::fake();
+
+        $shop = Shop::factory()->create();
+        $user = $this->owner($shop);
+        $invoice = $this->invoice($shop, 'draft');
+        $invoice->customer->update(['email' => null]);
+
+        $this->actingAs($user)
+            ->post("/{$user->code_user}/factures/{$invoice->id}/envoyer")
+            ->assertRedirect()
+            ->assertSessionHas('warning');
+
+        $this->assertSame('sent', $invoice->fresh()->status);
+        \Illuminate\Support\Facades\Mail::assertNothingSent();
+    }
+
     public function test_the_status_action_refuses_a_status_it_does_not_own(): void
     {
         $shop = Shop::factory()->create();

@@ -536,7 +536,21 @@ class InvoiceController extends Controller
             $invoice->load('items')->releaseStock();
         }
 
-        \Mail::to($invoice->customer->email)->send(new \App\Mail\InvoiceMail($invoice));
+        // La facture est émise à ce stade : l'email n'est qu'une copie au client. Un client
+        // sans adresse (fréquent au comptoir) faisait planter Mail::to(null) en 500, alors que
+        // la facture était déjà émise et le stock sorti — chaque nouvel essai replantait.
+        // `send` étant le seul passage brouillon → envoyée, on émet sans email et on le dit.
+        if (blank($invoice->customer?->email)) {
+            return redirect()->back()->with('warning', "Facture émise. Ce client n'a pas d'adresse email : aucun email envoyé — partagez le PDF ou le lien.");
+        }
+
+        try {
+            \Mail::to($invoice->customer->email)->send(new \App\Mail\InvoiceMail($invoice));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()->with('warning', "Facture émise, mais l'email n'a pas pu être envoyé.");
+        }
 
         return redirect()->back()->with('success', 'Facture envoyée au client');
     }

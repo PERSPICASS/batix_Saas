@@ -219,7 +219,18 @@ class QuoteController extends Controller
             'sent_at' => now(),
         ]);
 
-        \Mail::to($quote->customer->email)->send(new \App\Mail\QuoteMail($quote));
+        // Même logique que les factures : un client sans adresse faisait planter Mail::to(null).
+        if (blank($quote->customer?->email)) {
+            return redirect()->back()->with('warning', "Devis marqué envoyé. Ce client n'a pas d'adresse email : aucun email envoyé — partagez le PDF ou le lien.");
+        }
+
+        try {
+            \Mail::to($quote->customer->email)->send(new \App\Mail\QuoteMail($quote));
+        } catch (\Throwable $e) {
+            report($e);
+
+            return redirect()->back()->with('warning', "Devis marqué envoyé, mais l'email n'a pas pu être envoyé.");
+        }
 
         return redirect()->back()->with('success', 'Devis envoyé au client');
     }
