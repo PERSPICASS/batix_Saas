@@ -75,10 +75,10 @@ const NAV_GROUPS: Array<{ id: NavGroup; icon: typeof ShoppingCart }> = [
     { id: 'admin', icon: Settings },
 ];
 
-const OPEN_GROUPS_KEY = 'sidebar.openGroups';
+const OPEN_GROUP_KEY = 'sidebar.openGroup';
 
-// Le layout est remonté à chaque navigation (aucun layout persistant) : l'état des groupes
-// ouverts vit donc dans localStorage. Lu dans un effet de mise en page, jamais à
+// Le layout est remonté à chaque navigation (aucun layout persistant) : le dernier groupe
+// ouvert vit donc dans localStorage. Lu dans un effet de mise en page, jamais à
 // l'initialisation du state — le rendu serveur n'a pas localStorage, et le lire plus tôt
 // casserait l'hydratation. useLayoutEffect s'exécute avant la peinture : pas de clignotement.
 const useIsomorphicLayoutEffect = typeof window !== 'undefined' ? useLayoutEffect : useEffect;
@@ -117,17 +117,16 @@ export default function Authenticated({
     // Les classes qui fixent le menu à partir de lg ; vides quand il se replie partout.
     const lgHidden = hideSidebar ? '' : 'lg:hidden';
     const [menuSearch, setMenuSearch] = useState('');
-    // Groupes ouverts par l'utilisateur (mémorisés) ; le groupe de la page en cours est
-    // ouvert d'office, sauf si on le referme pendant qu'on est sur la page.
-    const [storedOpenGroups, setStoredOpenGroups] = useState<NavGroup[]>([]);
-    const [activeGroupClosed, setActiveGroupClosed] = useState(false);
+    // Accordéon : un seul groupe ouvert. `undefined` = pas encore touché sur cette page, on
+    // suit alors le groupe de la page en cours, ou à défaut le dernier ouvert (mémorisé).
+    const [openGroupChoice, setOpenGroupChoice] = useState<NavGroup | null | undefined>(undefined);
+    const [lastOpenGroup, setLastOpenGroup] = useState<NavGroup | null>(null);
     useIsomorphicLayoutEffect(() => {
         try {
-            const raw = window.localStorage.getItem(OPEN_GROUPS_KEY);
-            const parsed = raw ? JSON.parse(raw) : [];
-            if (Array.isArray(parsed)) setStoredOpenGroups(parsed);
+            const stored = window.localStorage.getItem(OPEN_GROUP_KEY);
+            if (stored && NAV_GROUPS.some((g) => g.id === stored)) setLastOpenGroup(stored as NavGroup);
         } catch {
-            // Stockage indisponible ou corrompu : on repart des groupes fermés.
+            // Stockage indisponible : on suit simplement la page en cours.
         }
     }, []);
     const [reviewOpen, setReviewOpen] = useState(false);
@@ -556,22 +555,19 @@ export default function Authenticated({
         .filter((group) => group.items.length > 0);
     const activeGroup = navItems.find((item) => item.active && item.group)?.group ?? null;
 
-    const isGroupOpen = (id: NavGroup) =>
-        id === activeGroup ? !activeGroupClosed : storedOpenGroups.includes(id);
+    const openGroup: NavGroup | null = openGroupChoice !== undefined
+        ? openGroupChoice
+        : activeGroup ?? lastOpenGroup;
 
+    // Ouvrir un groupe referme le précédent ; recliquer sur le groupe ouvert le referme.
     const toggleGroup = (id: NavGroup) => {
-        if (id === activeGroup) {
-            setActiveGroupClosed((closed) => !closed);
-            return;
-        }
-        const next = storedOpenGroups.includes(id)
-            ? storedOpenGroups.filter((g) => g !== id)
-            : [...storedOpenGroups, id];
-        setStoredOpenGroups(next);
+        const next = openGroup === id ? null : id;
+        setOpenGroupChoice(next);
         try {
-            window.localStorage.setItem(OPEN_GROUPS_KEY, JSON.stringify(next));
+            if (next) window.localStorage.setItem(OPEN_GROUP_KEY, next);
+            else window.localStorage.removeItem(OPEN_GROUP_KEY);
         } catch {
-            // Sans stockage, le groupe reste ouvert jusqu'à la prochaine page.
+            // Sans stockage, le choix vaut jusqu'à la prochaine page.
         }
     };
 
@@ -677,7 +673,7 @@ export default function Authenticated({
                             {(needle ? visibleNavItems : ungroupedItems).map(renderNavLink)}
 
                             {!needle && groupedSections.map((group) => {
-                                const open = isGroupOpen(group.id);
+                                const open = openGroup === group.id;
                                 // Groupe fermé : son badge (stock bas) remonte sur l'en-tête.
                                 const badge = group.items.reduce((sum, item) => sum + (item.badge ?? 0), 0);
                                 const containsActive = group.id === activeGroup;
@@ -707,11 +703,21 @@ export default function Authenticated({
                                                 <ChevronDown className={`size-4 opacity-60 transition-transform ${open ? 'rotate-180' : ''}`} />
                                             </span>
                                         </button>
-                                        {open && (
-                                            <div className="ml-4 mt-1 space-y-1 border-l border-slate-200 pl-2 dark:border-white/10">
-                                                {group.items.map(renderNavLink)}
+                                        {/* Animation de hauteur sans la mesurer : une grille dont la
+                                            ligne passe de 0fr à 1fr. Le contenu reste monté ; fermé, il
+                                            est `inert` pour sortir du clavier et des lecteurs d'écran. */}
+                                        <div
+                                            className={`grid transition-[grid-template-rows,opacity] duration-300 ease-in-out motion-reduce:transition-none ${
+                                                open ? 'grid-rows-[1fr] opacity-100' : 'grid-rows-[0fr] opacity-0'
+                                            }`}
+                                            {...(open ? {} : { inert: '' } as Record<string, string>)}
+                                        >
+                                            <div className="overflow-hidden">
+                                                <div className="ml-4 mt-1 space-y-1 border-l border-slate-200 pl-2 dark:border-white/10">
+                                                    {group.items.map(renderNavLink)}
+                                                </div>
                                             </div>
-                                        )}
+                                        </div>
                                     </div>
                                 );
                             })}
