@@ -1,5 +1,6 @@
 import { shopLabel } from '@/utils/shop';
 import { useCatalog } from '@/hooks/useCatalog';
+import ProductChoiceLabel from '@/Components/ProductChoiceLabel';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -28,6 +29,8 @@ interface Shop {
 interface Product {
     id: number;
     name: string;
+    sku?: string | null;
+    barcode?: string | null;
     selling_price: string;
     shop_id: number;
     has_variations: boolean;
@@ -36,6 +39,8 @@ interface Product {
     variations: Array<{
         id: number;
         name: string;
+        sku?: string | null;
+        barcode?: string | null;
         selling_price: string;
         shop_id: number;
         has_variations: boolean;
@@ -261,7 +266,8 @@ export default function InvoicesCreate({ customers, shops, products: deferredPro
     const filteredProductsBySearch = useMemo(() => {
         const term = productSearch.trim().toLowerCase();
         if (!term) return filteredProducts;
-        return filteredProducts.filter((product) => matchesSearch(term, [product.name]));
+        return filteredProducts.filter((product) => matchesSearch(term, [product.name, product.sku, product.barcode])
+            || product.variations?.some((v) => matchesSearch(term, [product.name, v.name, v.sku, v.barcode])));
     }, [filteredProducts, productSearch]);
 
     useEffect(() => {
@@ -768,8 +774,8 @@ export default function InvoicesCreate({ customers, shops, products: deferredPro
                                                         onClick={() => selectProduct(variation as any, product)}
                                                         className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-sm text-slate-700 transition hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-white/10"
                                                     >
-                                                        <span>{variation.name}</span>
-                                                        <span className="text-xs text-amber-300">{variation.selling_price}</span>
+                                                        <ProductChoiceLabel name={variation.name} sku={variation.sku} />
+                                                        <span className="ml-3 shrink-0 text-xs text-amber-600 dark:text-amber-300"><Currency amount={Number(variation.selling_price)} /></span>
                                                     </button>
                                                 ))}
                                             </div>
@@ -785,7 +791,8 @@ export default function InvoicesCreate({ customers, shops, products: deferredPro
                                                     : 'text-slate-700 hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-white/10'
                                             }`}
                                         >
-                                            <span>{product.name}</span>
+                                            <ProductChoiceLabel name={product.name} sku={product.sku} />
+                                            <span className="ml-3 shrink-0 text-xs text-amber-600 dark:text-amber-300"><Currency amount={Number(product.selling_price)} /></span>
                                         </button>
                                     )}
                                 </div>

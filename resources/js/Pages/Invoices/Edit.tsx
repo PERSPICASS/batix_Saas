@@ -25,6 +25,7 @@ interface Shop {
 interface Product {
     id: number;
     name: string;
+    sku?: string | null;
     // `selling_price`, le nom réel de la colonne : l'interface déclarait `sale_price`,
     // qui n'existe ni en base ni comme accesseur, donc choisir un produit posait
     // `undefined` et vidait le prix au lieu de le remplir.
@@ -347,7 +348,7 @@ export default function InvoicesEdit({ invoice, customers, shops, products: defe
                                                 )}
                                                 {products.map((product) => (
                                                     <option key={product.id} value={product.id}>
-                                                        {product.name}
+                                                        {product.sku ? `${product.name} — ${product.sku}` : product.name}
                                                     </option>
                                                 ))}
                                             </select>

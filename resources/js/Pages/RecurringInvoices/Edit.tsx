@@ -1,3 +1,4 @@
+import ProductChoiceLabel from '@/Components/ProductChoiceLabel';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, router } from '@inertiajs/react';
@@ -18,6 +19,8 @@ interface Customer {
 interface Product {
     id: number;
     name: string;
+    sku?: string | null;
+    barcode?: string | null;
     selling_price: number;
     tax_rate?: number | string | null;
 }
@@ -73,7 +76,7 @@ export default function EditRecurringInvoice({ recurringInvoice, customers, prod
     const filteredProducts = useMemo(() => {
         const term = productSearch.trim().toLowerCase();
         if (!term) return products;
-        return products.filter((p) => matchesSearch(term, [p.name]));
+        return products.filter((p) => matchesSearch(term, [p.name, p.sku, p.barcode]));
     }, [products, productSearch]);
 
     useEffect(() => {
@@ -392,8 +395,8 @@ export default function EditRecurringInvoice({ recurringInvoice, customers, prod
                                             : 'text-slate-700 hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-white/10'
                                     }`}
                                 >
-                                    <span>{product.name}</span>
-                                    <span className="text-xs text-amber-300"><Currency amount={product.selling_price} /></span>
+                                    <ProductChoiceLabel name={product.name} sku={product.sku} />
+                                    <span className="ml-3 shrink-0 text-xs text-amber-600 dark:text-amber-300"><Currency amount={product.selling_price} /></span>
                                 </button>
                             ))
                         ) : (
