@@ -48,7 +48,12 @@ export default function CreateCreditNote({ invoice }: Props) {
         notes: '',
         // La marchandise revient le plus souvent : coché par défaut, quand la facture avait sorti du stock.
         restock: invoice.stock_released,
+        // Facture payée : aucun choix par défaut, c'est au vendeur de dire ce qu'il a fait.
+        settlement: '' as '' | 'customer_credit' | 'refund',
+        refund_method: '',
     });
+    const isPaid = invoice.status === 'paid';
+    const settlementMissing = isPaid && (data.settlement === '' || (data.settlement === 'refund' && data.refund_method === ''));
 
     const selected = useMemo(
         () =>
@@ -226,10 +231,67 @@ export default function CreateCreditNote({ invoice }: Props) {
                             </div>
                         </div>
 
+                        {isPaid && (
+                            <fieldset className="rounded-2xl border border-gray-200 bg-white p-6 dark:border-white/10 dark:bg-white/5">
+                                <legend className="sr-only">{t.creditNotes.settlement.title}</legend>
+                                <h2 className="font-semibold text-slate-900 dark:text-white">{t.creditNotes.settlement.title} *</h2>
+                                <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">{t.creditNotes.settlement.paidHint}</p>
+                                <div className="mt-4 grid gap-3 md:grid-cols-2">
+                                    {(['customer_credit', 'refund'] as const).map((choice) => (
+                                        <label
+                                            key={choice}
+                                            className={`flex cursor-pointer items-start gap-3 rounded-xl border p-4 text-sm ${data.settlement === choice
+                                                ? 'border-amber-400 bg-amber-50 dark:border-amber-300 dark:bg-amber-300/10'
+                                                : 'border-gray-200 hover:bg-gray-50 dark:border-white/10 dark:hover:bg-white/5'}`}
+                                        >
+                                            <input
+                                                type="radio"
+                                                name="settlement"
+                                                value={choice}
+                                                checked={data.settlement === choice}
+                                                onChange={() => setData('settlement', choice)}
+                                                className="mt-0.5 border-gray-300 text-amber-500 focus:ring-amber-300 dark:border-white/20 dark:bg-slate-900/70"
+                                            />
+                                            <span className="font-medium text-slate-900 dark:text-white">
+                                                {t.creditNotes.settlement[choice]}
+                                                <span className="block text-xs font-normal text-slate-500 dark:text-slate-400">{t.creditNotes.settlement[`${choice}Hint`]}</span>
+                                            </span>
+                                        </label>
+                                    ))}
+                                </div>
+                                <InputError message={errors.settlement} className="mt-2" />
+
+                                {data.settlement === 'refund' && (
+                                    <div className="mt-4 md:w-1/2 md:pr-1.5">
+                                        <label htmlFor="refund_method" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
+                                            {t.creditNotes.settlement.refundMethod} *
+                                        </label>
+                                        <select
+                                            id="refund_method"
+                                            value={data.refund_method}
+                                            onChange={(e) => setData('refund_method', e.target.value)}
+                                            className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 focus:border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-300 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200"
+                                        >
+                                            <option value="">{t.creditNotes.settlement.choose}</option>
+                                            {Object.entries(t.creditNotes.settlement.methods).map(([value, label]) => (
+                                                <option key={value} value={value}>{label}</option>
+                                            ))}
+                                        </select>
+                                        <InputError message={errors.refund_method} className="mt-1" />
+                                        {data.refund_method === 'cash' && (
+                                            <p className="mt-2 text-xs text-slate-500 dark:text-slate-400">{t.creditNotes.settlement.cashHint}</p>
+                                        )}
+                                    </div>
+                                )}
+                            </fieldset>
+                        )}
+
+                        <InputError message={(errors as Record<string, string>).items} />
+
                         <div className="flex items-center gap-3">
                             <button
                                 type="submit"
-                                disabled={processing || selected.length === 0}
+                                disabled={processing || selected.length === 0 || settlementMissing}
                                 className="rounded-lg bg-amber-300 px-4 py-2 text-sm font-semibold text-slate-950 transition-colors hover:bg-amber-200 disabled:cursor-not-allowed disabled:opacity-50"
                             >
                                 {t.creditNotes.actions.issue}

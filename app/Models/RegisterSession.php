@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Support\PaymentMethod;
+use App\Services\CurrencyService;
 use App\Traits\BelongsToShop;
 use Carbon\CarbonInterface;
 use Illuminate\Database\Eloquent\Model;
@@ -20,9 +21,12 @@ class RegisterSession extends Model
 {
     use BelongsToShop;
 
+    /** Écart de caisse (en FCFA) au-delà duquel un caissier fait valider la clôture par le gérant. */
+    private const CLOSING_APPROVAL_ABOVE = 5000;
+
     protected $fillable = [
         'shop_id', 'cash_register_id', 'opened_by', 'opened_by_name', 'opened_at', 'opening_float',
-        'closed_by', 'closed_by_name', 'closed_at', 'expected_cash', 'counted_cash', 'closing_notes', 'counted_breakdown', 'display_code',
+        'closed_by', 'closed_by_name', 'closed_at', 'expected_cash', 'counted_cash', 'closing_notes', 'closing_approved_by_name', 'counted_breakdown', 'display_code',
     ];
 
     protected $casts = [
@@ -37,6 +41,12 @@ class RegisterSession extends Model
     public function register(): BelongsTo
     {
         return $this->belongsTo(CashRegister::class, 'cash_register_id');
+    }
+
+    /** Le seuil de validation, dans la devise de la boutique. */
+    public function closingApprovalAbove(): float
+    {
+        return round(CurrencyService::convert(self::CLOSING_APPROVAL_ABOVE, 'FCFA', $this->shop?->currency ?: 'FCFA'), 2);
     }
 
     public function shop(): BelongsTo

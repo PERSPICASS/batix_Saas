@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Rules\QuantityForProduct;
 use App\Models\CreditNote;
+use App\Models\CustomerCredit;
 use App\Models\Invoice;
 use App\Services\ActivityLogger;
 use App\Services\DocumentPdf;
@@ -13,6 +14,7 @@ use App\Support\ConcurrencySafe;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -113,9 +115,16 @@ class CreditNoteController extends Controller
             'reason' => 'required|string|max:255',
             'notes' => 'nullable|string',
             'restock' => 'boolean',
+            // Facture déjà payée : il faut dire ce que devient l'argent du client. Sur une
+            // facture non payée, l'avoir baisse la somme due et il n'y a rien à rendre.
+            'settlement' => [Rule::requiredIf($invoice->status === 'paid'), 'nullable', Rule::in(CreditNote::SETTLEMENTS)],
+            'refund_method' => ['required_if:settlement,refund', 'nullable', Rule::in(CreditNote::REFUND_METHODS)],
             'items' => 'required|array|min:1',
             'items.*.invoice_item_id' => 'required|integer',
             'items.*.quantity' => ['required', 'numeric', 'gt:0', new QuantityForProduct],
+        ], [
+            'settlement.required' => 'Cette facture est déjà payée : choisissez entre le crédit du client et le remboursement.',
+            'refund_method.required_if' => 'Indiquez comment le client a été remboursé.',
         ]);
 
         // Les lignes de la facture, indexées : c'est la facture qui fait foi sur le prix
@@ -164,6 +173,20 @@ class CreditNoteController extends Controller
         $restock = ($validated['restock'] ?? false) && $invoice->stock_released_at !== null;
 
         $creditNote = ConcurrencySafe::retryOnDuplicate(fn () => DB::transaction(function () use ($invoice, $validated, $lines, $restock, $invoiceItems) {
+            // Un double clic ne doit pas créditer le client deux fois, et la facture a pu
+            // être payée ou annulée depuis l'ouverture de l'écran : on relit sous verrou.
+            $locked = Invoice::whereKey($invoice->id)->lockForUpdate()->firstOrFail();
+            if ($locked->status !== $invoice->status) {
+                throw ValidationException::withMessages(['items' => 'Le statut de la facture vient de changer : rechargez la page.']);
+            }
+            foreach ($lines as $line) {
+                if ($line['quantity'] > $invoiceItems->get($line['invoice_item_id'])->quantityCreditable()) {
+                    throw ValidationException::withMessages(['items' => 'Un avoir vient déjà d\'être émis sur cette facture : rechargez la page.']);
+                }
+            }
+
+            $settlement = $locked->status === 'paid' ? $validated['settlement'] : null;
+
             $creditNote = CreditNote::create([
                 'shop_id' => $invoice->shop_id,
                 'invoice_id' => $invoice->id,
@@ -173,6 +196,8 @@ class CreditNoteController extends Controller
                 'reason' => $validated['reason'],
                 'notes' => $validated['notes'] ?? null,
                 'restocked' => $restock,
+                'settlement' => $settlement,
+                'refund_method' => $settlement === 'refund' ? $validated['refund_method'] : null,
             ]);
 
             foreach ($lines as $line) {
@@ -180,6 +205,18 @@ class CreditNoteController extends Controller
             }
 
             $creditNote->calculateTotals();
+
+            if ($settlement === 'customer_credit' && (float) $creditNote->total > 0) {
+                CustomerCredit::create([
+                    'shop_id' => $invoice->shop_id,
+                    'customer_id' => $invoice->customer_id,
+                    'user_id' => Auth::id(),
+                    'credit_note_id' => $creditNote->id,
+                    'amount' => $creditNote->total,
+                    'type' => 'credit_note',
+                    'notes' => "Avoir {$creditNote->credit_note_number} sur la facture {$invoice->invoice_number}",
+                ]);
+            }
 
             if ($restock) {
                 foreach ($lines as $line) {

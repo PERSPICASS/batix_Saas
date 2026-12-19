@@ -79,6 +79,9 @@
     <div class="notes">
         <div class="bold">{{ __('documents.reason') }}</div>
         <div>{{ $creditNote->reason }}</div>
+        @if ($creditNote->settlement)
+            <div style="margin-top: 4pt;"><span class="bold">{{ __('documents.settlement') }} :</span> {{ __("documents.settlement_{$creditNote->settlement}") }}@if ($creditNote->refund_method) ({{ __("documents.payment_methods.{$creditNote->refund_method}") }})@endif</div>
+        @endif
         @if ($creditNote->notes)
             <div style="margin-top: 4pt;">{{ $creditNote->notes }}</div>
         @endif

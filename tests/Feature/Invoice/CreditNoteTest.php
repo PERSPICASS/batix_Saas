@@ -4,6 +4,7 @@ namespace Tests\Feature\Invoice;
 
 use App\Models\CreditNote;
 use App\Models\Customer;
+use App\Models\CustomerCredit;
 use App\Models\Invoice;
 use App\Models\Shop;
 use App\Models\User;
@@ -224,7 +225,7 @@ class CreditNoteTest extends TestCase
         };
         $this->assertSame(1000.0, $figures());
 
-        $this->credit($user, $invoice, 3)->assertSessionHas('success');
+        $this->settle($user, $invoice, ['settlement' => 'refund', 'refund_method' => 'cash'])->assertSessionHas('success');
 
         $this->assertSame(700.0, $figures());
     }
@@ -315,5 +316,76 @@ class CreditNoteTest extends TestCase
             ->assertSessionHasErrors('reason');
 
         $this->assertSame(0, CreditNote::count());
+    }
+
+    private function settle(User $user, Invoice $invoice, array $extra, int $quantity = 3)
+    {
+        return $this->actingAs($user)->post("/{$user->code_user}/factures/{$invoice->id}/avoir", array_merge([
+            'reason' => 'Retour marchandise',
+            'items' => [['invoice_item_id' => $invoice->items->first()->id, 'quantity' => $quantity]],
+        ], $extra));
+    }
+
+    public function test_a_credit_note_on_a_paid_invoice_must_say_where_the_money_goes(): void
+    {
+        $shop = Shop::factory()->create();
+        $user = $this->owner($shop);
+        $invoice = $this->invoice($shop, 'paid');
+
+        $this->settle($user, $invoice, [])->assertSessionHasErrors('settlement');
+        $this->settle($user, $invoice, ['settlement' => 'gift'])->assertSessionHasErrors('settlement');
+        $this->settle($user, $invoice, ['settlement' => 'refund'])->assertSessionHasErrors('refund_method');
+
+        $this->assertSame(0, CreditNote::count());
+    }
+
+    public function test_the_money_can_go_to_the_customers_credit(): void
+    {
+        $shop = Shop::factory()->create();
+        $user = $this->owner($shop);
+        $invoice = $this->invoice($shop, 'paid');
+
+        // Un mode de remboursement resté dans le formulaire ne doit pas être enregistré.
+        $this->settle($user, $invoice, ['settlement' => 'customer_credit', 'refund_method' => 'cash'])->assertSessionHasNoErrors();
+
+        $creditNote = CreditNote::sole();
+        $this->assertSame('customer_credit', $creditNote->settlement);
+        $this->assertNull($creditNote->refund_method);
+        $movement = CustomerCredit::sole();
+        $this->assertSame($creditNote->id, $movement->credit_note_id);
+        $this->assertSame($shop->id, $movement->shop_id);
+        $this->assertEquals(300, $invoice->customer->creditBalance());
+
+        $this->actingAs($user)->get("/{$user->code_user}/avoirs/{$creditNote->id}")
+            ->assertInertia(fn ($page) => $page->where('creditNote.settlement', 'customer_credit'));
+        $this->actingAs($user)->get("/{$user->code_user}/avoirs/{$creditNote->id}/pdf")->assertOk();
+    }
+
+    public function test_a_refunded_credit_note_leaves_the_customers_credit_alone(): void
+    {
+        $shop = Shop::factory()->create();
+        $user = $this->owner($shop);
+        $invoice = $this->invoice($shop, 'paid');
+
+        $this->settle($user, $invoice, ['settlement' => 'refund', 'refund_method' => 'mobile'])->assertSessionHasNoErrors();
+
+        $creditNote = CreditNote::sole();
+        $this->assertSame('refund', $creditNote->settlement);
+        $this->assertSame('mobile', $creditNote->refund_method);
+        $this->assertSame(0, CustomerCredit::count());
+        $this->actingAs($user)->get("/{$user->code_user}/avoirs/{$creditNote->id}/pdf")->assertOk();
+    }
+
+    public function test_an_unpaid_invoice_never_feeds_the_customers_credit(): void
+    {
+        $shop = Shop::factory()->create();
+        $user = $this->owner($shop);
+        $invoice = $this->invoice($shop, 'sent');
+
+        // Le client n'a rien versé : l'avoir baisse sa dette, il ne crée pas d'argent.
+        $this->settle($user, $invoice, ['settlement' => 'customer_credit'])->assertSessionHasNoErrors();
+
+        $this->assertNull(CreditNote::sole()->settlement);
+        $this->assertSame(0, CustomerCredit::count());
     }
 }

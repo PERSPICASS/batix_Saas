@@ -94,5 +94,6 @@ return [
         'return' => 'refund',
         'cash_out' => 'cash-out',
         'remove_line' => 'line removal',
+        'close_difference' => 'register difference at closing',
     ],
 ];

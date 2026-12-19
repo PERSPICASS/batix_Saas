@@ -9,6 +9,7 @@ use App\Models\HeldSale;
 use App\Models\RegisterSession;
 use App\Models\Sale;
 use App\Models\Shop;
+use App\Models\User;
 use App\Services\ActivityLogger;
 use App\Services\ManagerApproval;
 use Illuminate\Database\QueryException;
@@ -144,6 +145,7 @@ class CashRegisterController extends Controller
         $validated = $request->validate([
             'counted_cash' => 'required_without:counted_breakdown|numeric|min:0|max:9999999999',
             'closing_notes' => 'nullable|string|max:500',
+            'approval_token' => 'nullable|string|max:100',
             // Le billetage : nombre de billets et de pièces par coupure. Quand il est
             // fourni, c'est lui qui fait foi : le total compté en est la somme.
             'counted_breakdown' => 'nullable|array|max:30',
@@ -177,15 +179,22 @@ class CashRegisterController extends Controller
             }
 
             $expected = $session->expectedCash();
-            if (abs((float) $validated['counted_cash'] - (float) $expected) >= 0.01 && blank($validated['closing_notes'] ?? null)) {
+            $difference = round(abs((float) $validated['counted_cash'] - (float) $expected), 2);
+            if ($difference >= 0.01 && blank($validated['closing_notes'] ?? null)) {
                 throw ValidationException::withMessages(['closing_notes' => "Le compte ne tombe pas juste : indiquez le motif de l'écart."]);
             }
+
+            // Un écart important se constate à deux : le gérant le valide par son code PIN.
+            $approverId = $difference > $session->closingApprovalAbove()
+                ? ManagerApproval::require($user, $validated['approval_token'] ?? null, $session->shop_id, 'close_difference')
+                : null;
 
             $session->update([
                 'expected_cash' => $expected,
                 'counted_cash' => $validated['counted_cash'],
                 'counted_breakdown' => $breakdown ?: null,
                 'closing_notes' => $validated['closing_notes'] ?? null,
+                'closing_approved_by_name' => $approverId ? User::find($approverId)?->name : null,
                 'closed_by' => $user->id,
                 'closed_by_name' => $user->name,
                 'closed_at' => now(),
@@ -212,7 +221,7 @@ class CashRegisterController extends Controller
         // Un caissier ne voit que ses propres sessions ; le gérant voit toute la boutique.
         abort_unless($this->canManage() || $session->opened_by === Auth::id(), 403);
 
-        $session->load('register:id,name');
+        $session->load(['register:id,name', 'shop:id,currency']);
 
         $sales = $session->sales()
             ->with('payments:id,sale_id,method,amount')
@@ -233,7 +242,7 @@ class CashRegisterController extends Controller
 
         $sessions = RegisterSession::where('shop_id', $shop->id)
             ->when(!$this->canManage(), fn ($q) => $q->where('opened_by', Auth::id()))
-            ->with('register:id,name')
+            ->with(['register:id,name', 'shop:id,currency'])
             ->latest('opened_at')
             ->paginate(30)
             ->through(fn (RegisterSession $s) => $this->summary($s, withTotals: false));
@@ -263,7 +272,7 @@ class CashRegisterController extends Controller
 
         $sessions = RegisterSession::where('shop_id', $shop->id)
             ->whereBetween('opened_at', [$day, $day->copy()->endOfDay()])
-            ->with('register:id,name')
+            ->with(['register:id,name', 'shop:id,currency'])
             ->orderBy('opened_at')
             ->get();
 
@@ -432,6 +441,7 @@ class CashRegisterController extends Controller
             'expected_cash' => $session->expected_cash !== null ? (float) $session->expected_cash : null,
             'counted_cash' => $session->counted_cash !== null ? (float) $session->counted_cash : null,
             'closing_notes' => $session->closing_notes,
+            'closing_approved_by_name' => $session->closing_approved_by_name,
             'counted_breakdown' => $session->counted_breakdown,
             'display_code' => $session->isOpen() ? $session->display_code : null,
         ];
@@ -445,6 +455,7 @@ class CashRegisterController extends Controller
             'cash_out' => $session->cashOut(),
             'cash_refunds' => $session->cashRefunds(),
             'expected_now' => $session->expectedCash(),
+            'closing_approval_above' => $session->closingApprovalAbove(),
             'sales_count' => $session->sales()->where('status', '!=', 'cancelled')->count(),
             'mobile_money' => $session->mobileMoneyCheck(),
         ];

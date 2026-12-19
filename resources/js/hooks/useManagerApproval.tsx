@@ -4,7 +4,7 @@ import axios from 'axios';
 import { Delete, ShieldCheck } from 'lucide-react';
 import { FormEvent, ReactNode, useEffect, useRef, useState } from 'react';
 
-export type ApprovalAction = 'discount' | 'return' | 'cash_out' | 'remove_line';
+export type ApprovalAction = 'discount' | 'return' | 'cash_out' | 'remove_line' | 'close_difference';
 
 /**
  * Ce que rend une demande : le jeton à joindre à la requête, `null` quand ce vendeur

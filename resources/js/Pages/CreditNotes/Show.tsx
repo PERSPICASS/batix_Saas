@@ -13,6 +13,8 @@ interface Props {
         credit_note_date: string;
         reason: string;
         restocked: boolean;
+        settlement: 'customer_credit' | 'refund' | null;
+        refund_method: string | null;
         notes: string | null;
         subtotal: string | number;
         tax_amount: string | number;
@@ -126,6 +128,13 @@ export default function ShowCreditNote({ creditNote, fne }: Props) {
                         <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                             {creditNote.restocked ? t.creditNotes.show.restocked : t.creditNotes.show.notRestocked}
                         </p>
+                        {creditNote.settlement && (
+                            <p className="mt-2 text-slate-900 dark:text-slate-200">
+                                <span className="text-slate-500 dark:text-slate-400">{t.creditNotes.settlement.label} :</span>{' '}
+                                {t.creditNotes.settlement[`${creditNote.settlement}Done`]}
+                                {creditNote.refund_method && ` (${t.creditNotes.settlement.methods[creditNote.refund_method] ?? creditNote.refund_method})`}
+                            </p>
+                        )}
                         {creditNote.notes && (
                             <p className="mt-2 text-slate-600 dark:text-slate-400">{creditNote.notes}</p>
                         )}

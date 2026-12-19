@@ -70,6 +70,9 @@ return [
     'shipping' => 'Shipping',
     'credit_note_for' => 'For invoice',
     'reason' => 'Reason',
+    'settlement' => 'Settlement',
+    'settlement_customer_credit' => 'Added to customer credit',
+    'settlement_refund' => 'Refunded to the customer',
 
     // FNE — standardised electronic invoice (Côte d'Ivoire)
     'ncc' => 'NCC',

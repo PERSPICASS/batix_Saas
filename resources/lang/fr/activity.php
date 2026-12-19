@@ -96,5 +96,6 @@ return [
         'return' => 'remboursement',
         'cash_out' => 'sortie de caisse',
         'remove_line' => 'suppression de ligne',
+        'close_difference' => 'écart de caisse à la clôture',
     ],
 ];
