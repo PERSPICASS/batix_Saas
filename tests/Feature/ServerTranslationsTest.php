@@ -62,6 +62,16 @@ class ServerTranslationsTest extends TestCase
             ->assertSessionHasErrors(['email' => 'Le champ adresse e-mail est obligatoire.']);
     }
 
+    public function test_a_first_visit_is_french_whatever_the_server_locale(): void
+    {
+        // En production APP_LOCALE vaut « en » : la page se déclarait anglaise, textes en français.
+        app()->setLocale('en');
+
+        $this->get('/login')->assertOk()->assertSee('<html lang="fr"', false);
+
+        $this->withUnencryptedCookie('locale', 'en')->get('/login')->assertSee('<html lang="en"', false);
+    }
+
     public function test_every_framework_validation_rule_has_a_french_message(): void
     {
         $english = require base_path('vendor/laravel/framework/src/Illuminate/Translation/lang/en/validation.php');
