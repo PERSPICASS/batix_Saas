@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -194,7 +195,7 @@ export default function InvoicesEdit({ invoice, customers, shops, products }: Pr
                                     <option value="">{t.invoices.form.selectShop}</option>
                                     {shops.map((shop) => (
                                         <option key={shop.id} value={shop.id}>
-                                            {shop.name}
+                                            {shopLabel(shop, shops)}
                                         </option>
                                     ))}
                                 </select>

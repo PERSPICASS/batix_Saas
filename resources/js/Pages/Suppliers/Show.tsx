@@ -222,7 +222,7 @@ export default function SuppliersShow({ supplier }: Props) {
                             <h3 className="mb-4 text-sm font-semibold text-slate-900 dark:text-white">Informations fiscales</h3>
                             <div className="space-y-3">
                                 <div>
-                                    <p className="text-xs text-slate-500 dark:text-slate-400">ICE / N° Fiscal</p>
+                                    <p className="text-xs text-slate-500 dark:text-slate-400">N° fiscal (NCC, NIF, ICE…)</p>
                                     <p className="mt-1 text-sm font-medium text-slate-200">
                                         {supplier.tax_id || 'Non renseigné'}
                                     </p>

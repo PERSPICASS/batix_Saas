@@ -11,6 +11,7 @@ use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\Facades\URL;
+use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Auth\Middleware\RedirectIfAuthenticated;
@@ -44,6 +45,15 @@ class AppServiceProvider extends ServiceProvider
         QueryBuilder::macro('whereMatchesWords', function (array $columns, string $term) {
             /** @var QueryBuilder $this */
             return TextSearch::matchesWords($this, $columns, $term);
+        });
+
+        // Une URL inconnue ne passe par aucun middleware : la page 404 sortait dans la langue du
+        // serveur, pas celle du visiteur. Posé avant la page, ses textes étant lus avant le gabarit.
+        View::composer('errors::*', function () {
+            if (request()->route() === null) {
+                $english = request()->cookie('locale') === 'en' || request()->segment(1) === 'en';
+                app()->setLocale($english ? 'en' : 'fr');
+            }
         });
 
         // Forcer HTTPS en production

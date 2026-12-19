@@ -24,6 +24,7 @@ class HandleInertiaRequests extends Middleware
                 ...parent::share($request),
                 'auth' => ['user' => null, 'code_user' => null],
                 'locale' => fn () => app()->getLocale(),
+            'uiLocale' => $this->uiLocale($request),
                 'flash' => [
                     'success' => fn () => $request->session()->get('success'),
                     'error'   => fn () => $request->session()->get('error'),
@@ -105,6 +106,7 @@ class HandleInertiaRequests extends Middleware
                 ->map(fn($s) => [
                     'id'        => $s->id,
                     'name'      => $s->name,
+                    'city'      => $s->city,
                     'slug'      => $s->slug,
                     'is_active' => $s->is_active ?? true,
                 ])
@@ -142,6 +144,7 @@ class HandleInertiaRequests extends Middleware
                 'code_user' => $user->code_user,
             ],
             'locale' => fn () => app()->getLocale(),
+            'uiLocale' => $this->uiLocale($request),
             'subscription'  => $subscription,
             'readOnlyAccount' => $readOnly,
             'lowStockCount' => $lowStockCount,
@@ -195,5 +198,14 @@ class HandleInertiaRequests extends Middleware
             'appUrl' => rtrim(config('app.url'), '/'),
             'ziggy' => fn () => [...(new \Tighten\Ziggy\Ziggy)->toArray(), 'location' => $request->url()],
         ];
+    }
+
+    /**
+     * La langue de l'INTERFACE, choisie dans le navigateur et recopiée dans ce cookie. Le rendu
+     * serveur doit sortir la page dans cette langue, sinon React la refait entièrement.
+     */
+    private function uiLocale(Request $request): string
+    {
+        return $request->cookie('locale') === 'en' ? 'en' : 'fr';
     }
 }

@@ -1,3 +1,4 @@
+import { currencySymbol } from '@/utils/money';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { showToast } from '@/utils/toast';
 import { Head, Link, router } from '@inertiajs/react';
@@ -208,7 +209,7 @@ export default function Checkout({
     const basePrice    = isLocalCurrency
         ? Number(plan.price)
         : parseFloat(plan.price_eur?.replace(/[^0-9.]/g, '') || String(plan.price));
-    const currencyLabel = isLocalCurrency ? currency : '€';
+    const currencyLabel = isLocalCurrency ? currencySymbol(currency) : '€';
     const yearlyPrice   = Math.round(basePrice * 10);
     const displayPrice  = billingCycle === 'yearly' ? yearlyPrice : basePrice;
     const saving        = Math.round(basePrice * 12 - yearlyPrice);

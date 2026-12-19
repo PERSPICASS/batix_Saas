@@ -28,6 +28,7 @@ export const purchases = {
         items: (n: number) => `${n} article${n > 1 ? 's' : ''}`,
         stats: {
             total: 'Total commandes',
+            draft: 'Brouillons',
             pending: 'En attente',
             received: 'Reçues',
             totalValue: 'Valeur totale',
@@ -127,6 +128,7 @@ export const purchases = {
         items: (n: number) => `${n} item${n > 1 ? 's' : ''}`,
         stats: {
             total: 'Total orders',
+            draft: 'Drafts',
             pending: 'Pending',
             received: 'Received',
             totalValue: 'Total value',

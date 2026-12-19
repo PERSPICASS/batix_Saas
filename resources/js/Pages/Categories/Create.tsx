@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { FormEvent } from 'react';
@@ -38,7 +39,7 @@ export default function CategoriesCreate({ shops }: PageProps<{ shops: Shop[] }>
                     <select value={data.shop_id} disabled
                         className="w-full rounded-lg border border-white/10 bg-slate-800/50 px-3 py-2 text-slate-400 cursor-not-allowed">
                         {shops.map((shop) => (
-                            <option key={shop.id} value={shop.id}>{shop.name}</option>
+                            <option key={shop.id} value={shop.id}>{shopLabel(shop, shops)}</option>
                         ))}
                     </select>
                     <p className="text-xs text-slate-500 dark:text-slate-400">{t.common.form.shopHint}</p>

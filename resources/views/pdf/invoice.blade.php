@@ -54,9 +54,9 @@
                         @endif
                     </td>
                     <td class="right">{{ \App\Support\Unit::format($item->quantity, $item->product?->unit) }}</td>
-                    <td class="right">{{ number_format($item->unit_price, 2, ',', ' ') }}</td>
+                    <td class="right">{{ format_amount($item->unit_price) }}</td>
                     <td class="right">{{ rtrim(rtrim(number_format($item->tax_rate, 2, ',', ' '), '0'), ',') }} %</td>
-                    <td class="right">{{ number_format($item->total, 2, ',', ' ') }}</td>
+                    <td class="right">{{ format_amount($item->total) }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -87,8 +87,8 @@
                             @foreach ($taxBreakdown as $band)
                                 <tr>
                                     <td>{{ rtrim(rtrim(number_format($band['rate'], 2, ',', ' '), '0'), ',') }} %</td>
-                                    <td class="right">{{ number_format($band['base'], 2, ',', ' ') }}</td>
-                                    <td class="right">{{ number_format($band['tax'], 2, ',', ' ') }}</td>
+                                    <td class="right">{{ format_amount($band['base']) }}</td>
+                                    <td class="right">{{ format_amount($band['tax']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -97,7 +97,7 @@
                 <table class="totals">
                     <tr>
                         <td>{{ __('documents.subtotal_excl') }}</td>
-                        <td class="right amount">{{ number_format($invoice->subtotal, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($invoice->subtotal) }} {{ $currencySymbol }}</td>
                     </tr>
                     {{-- La remise se lit avant la TVA parce qu'elle réduit la base
                          imposable : l'afficher après laisserait croire que la taxe porte
@@ -105,16 +105,16 @@
                     @if ($invoice->discount_amount > 0)
                         <tr>
                             <td>{{ __('documents.discount') }}</td>
-                            <td class="right amount">-{{ number_format($invoice->discount_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                            <td class="right amount">-{{ format_amount($invoice->discount_amount) }} {{ $currencySymbol }}</td>
                         </tr>
                     @endif
                     <tr>
                         <td>{{ __('documents.tax') }}</td>
-                        <td class="right amount">{{ number_format($invoice->tax_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($invoice->tax_amount) }} {{ $currencySymbol }}</td>
                     </tr>
                     <tr class="grand">
                         <td>{{ __('documents.grand_total') }}</td>
-                        <td class="right amount">{{ number_format($invoice->total, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($invoice->total) }} {{ $currencySymbol }}</td>
                     </tr>
                 </table>
             </td>

@@ -174,7 +174,8 @@ class DepotController extends Controller
         // possède aucune et voyait une liste vide.
         $shops = $user->accessibleShopsQuery()
             ->where('is_active', true)
-            ->get(['id', 'name']);
+            // Cette prop remplace la liste partagée du menu : il lui faut les mêmes colonnes.
+            ->get(['id', 'name', 'city', 'slug', 'is_active']);
 
         $allProducts = Product::whereIn('shop_id', $user->accessibleShopsQuery()->pluck('id'))
             ->whereNull('parent_id')
@@ -795,7 +796,8 @@ class DepotController extends Controller
         // possède aucune et voyait une liste vide.
         $shops = $user->accessibleShopsQuery()
             ->where('is_active', true)
-            ->get(['id', 'name']);
+            // Cette prop remplace la liste partagée du menu : il lui faut les mêmes colonnes.
+            ->get(['id', 'name', 'city', 'slug', 'is_active']);
 
         return Inertia::render('Depots/Transfers', [
             'depot' => [

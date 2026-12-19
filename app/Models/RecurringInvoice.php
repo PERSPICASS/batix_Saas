@@ -30,6 +30,8 @@ class RecurringInvoice extends Model
         'is_active',
     ];
 
+    protected $appends = ['status'];
+
     protected $casts = [
         'start_date' => 'date',
         'end_date' => 'date',
@@ -118,6 +120,16 @@ class RecurringInvoice extends Model
             'quarterly' => $this->next_invoice_date->addQuarters(1),
             'semi-annual' => $this->next_invoice_date->addMonths(6),
             'annual' => $this->next_invoice_date->addYear(),
+        };
+    }
+
+    /** Un cycle arrêté est soit en pause, soit arrivé à sa date de fin. */
+    public function getStatusAttribute(): string
+    {
+        return match (true) {
+            (bool) $this->is_active => 'active',
+            $this->end_date !== null && $this->end_date->isBefore(today()) => 'ended',
+            default => 'inactive',
         };
     }
 

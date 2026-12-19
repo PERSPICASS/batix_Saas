@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/money';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useLocale } from '@/contexts/LocaleContext';
 import { useRoute } from '@/utils/route';
@@ -57,8 +58,7 @@ export default function Live({ open, closedToday, refreshedAt }: { open: OpenRow
     }, []);
 
     // Plusieurs boutiques, plusieurs devises possibles : chaque ligne porte la sienne.
-    const money = (amount: number, currency: string | null) =>
-        new Intl.NumberFormat(locale, { style: 'currency', currency: currency || 'XOF', maximumFractionDigits: 0 }).format(amount);
+    const money = (amount: number, currency: string | null) => formatMoney(amount, currency || 'XOF');
     const time = (iso: string | null) => (iso ? new Date(iso).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' }) : '—');
     const labels = t.common.payment as Record<string, string>;
 

@@ -18,7 +18,8 @@ export const recurringInvoices = {
         },
         status: {
             active: 'Actif',
-            inactive: 'Inactif',
+            inactive: 'En pause',
+            ended: 'Terminé',
         },
         actions: {
             new: 'Nouveau cycle',
@@ -32,7 +33,7 @@ export const recurringInvoices = {
         stats: {
             totalCycles: 'Total cycles',
             active: 'Actifs',
-            inactive: 'Inactifs',
+            inactive: 'En pause ou terminés',
         },
         filters: {
             searchPlaceholder: 'Rechercher par cycle ou client...',
@@ -80,7 +81,8 @@ export const recurringInvoices = {
         },
         status: {
             active: 'Active',
-            inactive: 'Inactive',
+            inactive: 'Paused',
+            ended: 'Ended',
         },
         actions: {
             new: 'New cycle',
@@ -94,7 +96,7 @@ export const recurringInvoices = {
         stats: {
             totalCycles: 'Total cycles',
             active: 'Active',
-            inactive: 'Inactive',
+            inactive: 'Paused or ended',
         },
         filters: {
             searchPlaceholder: 'Search by cycle or customer...',

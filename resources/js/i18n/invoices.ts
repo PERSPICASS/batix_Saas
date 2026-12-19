@@ -1,5 +1,8 @@
 export const invoices = {
     fr: {
+        showTitle: 'Facture',
+        phone: 'Tél.',
+        taxId: 'N° fiscal',
         title: 'Factures',
         columns: {
             number: 'Numéro',
@@ -97,6 +100,9 @@ export const invoices = {
         },
     },
     en: {
+        showTitle: 'Invoice',
+        phone: 'Tel.',
+        taxId: 'Tax ID',
         title: 'Invoices',
         columns: {
             number: 'Number',

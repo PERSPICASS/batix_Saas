@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/money';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
 import { PageProps } from '@/types';
@@ -55,9 +56,10 @@ interface Props extends PageProps {
 
 /* ── Helpers ────────────────────────────────────────────────────────────── */
 
-function fmt(amount: number, currency: string) {
-    return amount.toLocaleString('fr-FR') + ' ' + currency;
-}
+const fmt = formatMoney;
+
+/** « 2026-12-19 » → « 19/12/2026 ». Découpé, pas passé par Date : le fuseau décalerait le jour. */
+const frDate = (iso: string | null): string => (iso ? iso.slice(0, 10).split('-').reverse().join('/') : '—');
 
 function cycleLabel(cycle: string | null) {
     if (cycle === 'yearly') return 'Annuel';
@@ -127,9 +129,9 @@ function InvoiceModal({ inv, codeUser, onClose, t }: { inv: Invoice; codeUser: s
                         [t.billing.invoice.amount,       fmt(inv.amount, inv.currency)],
                         [t.billing.invoice.method,       methodLabel(inv.payment_method, inv.correspondent)],
                         inv.msisdn ? [t.billing.invoicesList.columns.msisdn, '+' + inv.msisdn] : null,
-                        [t.billing.invoice.issuedAt,     inv.issued_at ?? '—'],
-                        [t.billing.invoice.paidAt,       inv.paid_at ?? '—'],
-                        inv.expires_at ? [t.billing.invoice.expiresAt, inv.expires_at] : null,
+                        [t.billing.invoice.issuedAt,     frDate(inv.issued_at)],
+                        [t.billing.invoice.paidAt,       frDate(inv.paid_at)],
+                        inv.expires_at ? [t.billing.invoice.expiresAt, frDate(inv.expires_at)] : null,
                     ].filter(Boolean).map((row) => { const [label, value] = row as [string, string]; return (
                         <div key={label} className="bg-slate-900 px-5 py-3.5">
                             <p className="text-xs text-slate-500 mb-0.5">{label}</p>
@@ -183,7 +185,7 @@ export default function BillingIndex({ auth, invoices, deposits, currentSubscrip
         {
             key: 'issued_at',
             label: t.billing.invoicesList.columns.date,
-            render: (inv: Invoice) => <span className="text-slate-500 dark:text-slate-400">{inv.issued_at ?? '—'}</span>,
+            render: (inv: Invoice) => <span className="text-slate-500 dark:text-slate-400">{frDate(inv.issued_at)}</span>,
         },
         {
             key: 'status',
@@ -231,7 +233,7 @@ export default function BillingIndex({ auth, invoices, deposits, currentSubscrip
         {
             key: 'created_at',
             label: t.billing.invoicesList.columns.date,
-            render: (d: Deposit) => <span className="text-slate-500 dark:text-slate-400">{d.created_at}</span>,
+            render: (d: Deposit) => <span className="text-slate-500 dark:text-slate-400">{frDate(d.created_at)}</span>,
         },
         {
             key: 'plan_name',
@@ -318,7 +320,7 @@ export default function BillingIndex({ auth, invoices, deposits, currentSubscrip
                                 {currentSubscription.expires_at && (
                                     <div className="text-right">
                                         <p className="text-xs text-slate-500 dark:text-slate-400">{t.billing.subscription.expires}</p>
-                                        <p className="font-semibold text-slate-900 dark:text-white">{currentSubscription.expires_at}</p>
+                                        <p className="font-semibold text-slate-900 dark:text-white">{frDate(currentSubscription.expires_at)}</p>
                                         {currentSubscription.days_left !== null && currentSubscription.days_left <= 7 && (
                                             <p className={`flex items-center gap-1 text-xs font-medium ${
                                                 currentSubscription.days_left <= 1 ? 'text-rose-400' : 'text-amber-400'

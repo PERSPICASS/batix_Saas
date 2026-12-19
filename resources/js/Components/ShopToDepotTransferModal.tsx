@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import { useForm } from '@inertiajs/react';
 import React, { useState } from 'react';
 import { Plus, X } from 'lucide-react';
@@ -111,7 +112,7 @@ export default function ShopToDepotTransferModal({ depot, depots = [], shops, sh
                             required
                         >
                             <option value="">{tr.chooseShop}</option>
-                            {shops.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
+                            {shops.map(s => <option key={s.id} value={s.id}>{shopLabel(s, shops)}</option>)}
                         </select>
                         <InputError message={form.errors.shop_id} />
                     </div>

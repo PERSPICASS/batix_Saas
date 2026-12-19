@@ -1,3 +1,4 @@
+import { isInCoteDIvoire } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -141,7 +142,7 @@ export default function Edit({ shop }: Props) {
                             <h2 className="text-lg font-semibold text-slate-900 dark:text-white">{t.shops.form.additionalInfo}</h2>
                         </div>
                         <div>
-                            <label htmlFor="tax_id" className="block text-sm font-medium text-slate-700 dark:text-slate-200">{t.shops.form.taxIdLabel}</label>
+                            <label htmlFor="tax_id" className="block text-sm font-medium text-slate-700 dark:text-slate-200">{isInCoteDIvoire(data.country) ? t.settings.fields.taxIdCi : t.shops.form.taxIdLabel}</label>
                             <input type="text" id="tax_id" value={data.tax_id}
                                 onChange={(e) => setData('tax_id', e.target.value)}
                                 className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 focus:border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-300 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200" />

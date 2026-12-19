@@ -18,6 +18,8 @@ interface Conversation {
 }
 
 interface AiChatWidgetProps {
+    /** À la caisse, le ticket et ses remises occupent la droite de l'écran. */
+    onLeft?: boolean;
     codeUser: string;
     hasAccess: boolean;
 }
@@ -27,15 +29,15 @@ interface AiChatWidgetProps {
  * anticipé conforme aux règles des hooks, et ce qui fait qu'une bascule de `hasAccess`
  * monte ou démonte le panneau d'un bloc au lieu de changer le nombre de hooks rendus.
  */
-export default function AiChatWidget({ codeUser, hasAccess }: AiChatWidgetProps) {
+export default function AiChatWidget({ codeUser, hasAccess, onLeft = false }: AiChatWidgetProps) {
     if (!hasAccess) {
         return null;
     }
 
-    return <AiChatPanel codeUser={codeUser} />;
+    return <AiChatPanel codeUser={codeUser} onLeft={onLeft} />;
 }
 
-function AiChatPanel({ codeUser }: { codeUser: string }) {
+function AiChatPanel({ codeUser, onLeft }: { codeUser: string; onLeft: boolean }) {
     const page = usePage();
     const userId = (page.props.auth as { user?: { id?: number } } | undefined)?.user?.id ?? null;
     const shopId = (page.props.activeShop as { id?: number } | null | undefined)?.id ?? null;
@@ -277,7 +279,7 @@ function AiChatPanel({ codeUser }: { codeUser: string }) {
             {!isOpen && (
                 <button
                     onClick={openPanel}
-                    className="fixed bottom-6 right-6 z-40 rounded-full bg-amber-400 p-3 text-slate-950 shadow-lg transition-colors hover:bg-amber-300"
+                    className={`fixed bottom-6 ${onLeft ? 'left-6' : 'right-6'} z-40 rounded-full bg-amber-400 p-3 text-slate-950 shadow-lg transition-colors hover:bg-amber-300`}
                     aria-label="Ouvrir l'assistant IA"
                 >
                     <Brain size={24} />

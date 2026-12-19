@@ -42,9 +42,9 @@
                 <tr>
                     <td>{{ $item->product_name }}</td>
                     <td class="right">{{ \App\Support\Unit::format($item->quantity, $item->invoiceItem?->product?->unit) }}</td>
-                    <td class="right">{{ number_format($item->unit_price, 2, ',', ' ') }}</td>
+                    <td class="right">{{ format_amount($item->unit_price) }}</td>
                     <td class="right">{{ rtrim(rtrim(number_format($item->tax_rate, 2, ',', ' '), '0'), ',') }} %</td>
-                    <td class="right">{{ number_format($item->total, 2, ',', ' ') }}</td>
+                    <td class="right">{{ format_amount($item->total) }}</td>
                 </tr>
             @endforeach
         </tbody>
@@ -59,15 +59,15 @@
                 <table class="totals">
                     <tr>
                         <td>{{ __('documents.subtotal_excl') }}</td>
-                        <td class="right amount">-{{ number_format($creditNote->subtotal, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">-{{ format_amount($creditNote->subtotal) }} {{ $currencySymbol }}</td>
                     </tr>
                     <tr>
                         <td>{{ __('documents.tax') }}</td>
-                        <td class="right amount">-{{ number_format($creditNote->tax_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">-{{ format_amount($creditNote->tax_amount) }} {{ $currencySymbol }}</td>
                     </tr>
                     <tr class="grand">
                         <td>{{ __('documents.grand_total') }}</td>
-                        <td class="right amount">-{{ number_format($creditNote->total, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">-{{ format_amount($creditNote->total) }} {{ $currencySymbol }}</td>
                     </tr>
                 </table>
             </td>

@@ -151,13 +151,13 @@ class SaleReturnChangeTest extends TestCase
         $html = view('pdf.ticket', ['sale' => $sale, 'logo' => null, 'shop' => $sale->shop, 'currencySymbol' => 'F'])->render();
 
         // The line shows what the customer keeps (3 of 4), the return is listed apart…
-        $this->assertStringContainsString('3 × 2 000,00', $html);
-        $this->assertStringNotContainsString('4 × 2 000,00', $html);
+        $this->assertStringContainsString('3 × 2 000', $html);
+        $this->assertStringNotContainsString('4 × 2 000', $html);
         $this->assertStringContainsString('Retours', $html);
-        $this->assertStringContainsString('-2 000,00', $html);
+        $this->assertStringContainsString('-2 000', $html);
         // …so the lines add up to the totals, and the change follows.
-        $this->assertStringContainsString('6 000,00 F', $html);
-        $this->assertStringContainsString('4 000,00 F', $html);
+        $this->assertStringContainsString('6 000 F', $html);
+        $this->assertStringContainsString('4 000 F', $html);
 
         // And the real PDF still renders with the extra line.
         $this->assertStringStartsWith('%PDF', app(\App\Services\DocumentPdf::class)->forSale($sale)->output());
@@ -187,9 +187,9 @@ class SaleReturnChangeTest extends TestCase
 
         $html = view('pdf.ticket', ['sale' => $sale, 'logo' => null, 'shop' => $sale->shop, 'currencySymbol' => 'F'])->render();
         // The ticket stays light: the current discount only, the original one is for the screen.
-        $this->assertStringContainsString('-600,00 F', $html);
-        $this->assertStringNotContainsString('-1 000,00 F', $html);
-        $this->assertStringContainsString('3 × 2 000,00', $html);
+        $this->assertStringContainsString('-600 F', $html);
+        $this->assertStringNotContainsString('-1 000 F', $html);
+        $this->assertStringContainsString('3 × 2 000', $html);
     }
 
     /** Same figures as saleReturn.test.ts: the screen announces what the server refunds. */

@@ -38,6 +38,12 @@ class PurchaseController extends Controller
         $query = Purchase::where('shop_id', $activeShopId)
             ->with(['supplier', 'user', 'items']);
 
+        // Compteurs avant filtre et recherche, sur toutes les pages (comme les factures).
+        $byStatus = (clone $query)->withoutEagerLoads()->toBase()
+            ->selectRaw('status, COUNT(*) as count, SUM(total) as total')
+            ->groupBy('status')->get()->keyBy('status');
+        $count = fn (string ...$statuses) => (int) $byStatus->only($statuses)->sum('count');
+
         // Filtres
         if ($request->has('status') && $request->status !== 'all') {
             $query->where('status', $request->status);
@@ -71,6 +77,13 @@ class PurchaseController extends Controller
         return Inertia::render('Purchases/Index', [
             'code_user' => $codeUser,
             'purchases' => $purchases,
+            'stats' => [
+                'total' => (int) $byStatus->sum('count'),
+                'draft' => $count('draft'),
+                'pending' => $count('confirmed', 'partial'),
+                'received' => $count('received'),
+                'total_value' => round((float) $byStatus->except('cancelled')->sum('total'), 2),
+            ],
             'suppliers' => $suppliers,
             'currency' => $shop->currency,
             'filters' => $request->only(['status', 'supplier_id', 'search']),

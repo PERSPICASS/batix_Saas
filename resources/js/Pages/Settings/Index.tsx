@@ -1,3 +1,4 @@
+import { isInCoteDIvoire } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
@@ -39,6 +40,7 @@ interface Shop {
     description?: string;
     address?: string;
     city?: string;
+    country?: string | null;
     postal_code?: string;
     phone?: string;
     email?: string;
@@ -375,7 +377,7 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
                         <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                             <div>
                                 <label htmlFor="tax_id" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-                                    {t.settings.fields.taxId}
+                                    {isInCoteDIvoire(shop?.country) ? t.settings.fields.taxIdCi : t.settings.fields.taxId}
                                 </label>
                                 <input
                                     type="text"

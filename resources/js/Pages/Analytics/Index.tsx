@@ -19,10 +19,11 @@ import {
 import { BarChart, Bar, XAxis, YAxis, Tooltip, Legend, ResponsiveContainer, CartesianGrid } from 'recharts';
 import ProductImage from '@/Components/ProductImage';
 import { useState } from 'react';
+import { shopLabel } from '@/utils/shop';
 
 interface KPI {
     value: number;
-    growth?: number;
+    growth?: number | null;
     previousValue?: number;
     margin?: number;
 }
@@ -66,6 +67,7 @@ interface PaymentMethod {
 interface ShopPerformance {
     id: number;
     name: string;
+    city: string | null;
     salesCount: number;
     revenue: number;
 }
@@ -81,7 +83,7 @@ interface ComparisonPoint {
 interface ComparisonMetric {
     v1: number;
     v2: number;
-    growth: number;
+    growth: number | null;
 }
 
 interface ComparisonData {
@@ -113,8 +115,8 @@ interface AnalyticsProps {
     comparisonData: ComparisonData;
     currentPeriod: string;
     currencySymbol: string;
-    shops: Array<{ id: number; name: string }>;
     activeShopId: number | null;
+    firstYear: number;
 }
 
 // Periods array defined in component to use i18n context
@@ -132,6 +134,11 @@ function formatNumber(value: number): string {
 function formatCurrency(value: number, symbol: string): string {
     return formatNumber(value) + ' ' + symbol;
 }
+
+/** « — » sans période de comparaison (null côté serveur). */
+const formatGrowth = (growth: number | null): string => (growth === null ? '—' : `${growth >= 0 ? '+' : ''}${growth}%`);
+const growthColor = (growth: number | null): string =>
+    growth === null ? 'text-slate-400' : growth >= 0 ? 'text-emerald-400' : 'text-red-400';
 
 // Couleurs pour les graphiques
 const chartColors = [
@@ -156,6 +163,7 @@ export default function Index({
     comparisonData,
     currentPeriod,
     currencySymbol,
+    firstYear,
 }: AnalyticsProps) {
     const { t } = useLocale();
     const route = useRoute();
@@ -169,8 +177,6 @@ export default function Index({
 
     const currentYear = new Date().getFullYear();
     const currentMonth = new Date().getMonth() + 1;
-    const yearOptions = Array.from({ length: 6 }, (_, i) => currentYear - (5 - i));
-
     // Month names for comparison selectors
     const monthNames = [
         'Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin',
@@ -186,6 +192,13 @@ export default function Index({
     const [monthYear1, setMonthYear1] = useState(currentYear);
     const [month2, setMonth2] = useState(currentMonth === 1 ? 12 : currentMonth - 1);
     const [monthYear2, setMonthYear2] = useState(currentMonth === 1 ? currentYear - 1 : currentYear);
+
+    // Depuis la création du compte. Les années déjà choisies (l'an dernier par défaut) restent
+    // dans la liste, sinon le sélecteur en afficherait une autre que celle comparée.
+    const yearOptions = [...new Set([
+        ...Array.from({ length: Math.max(1, currentYear - firstYear + 1) }, (_, i) => firstYear + i),
+        year1, year2, monthYear1, monthYear2,
+    ])].filter(Number.isFinite).sort((a, b) => a - b);
 
     const handlePeriodChange = (period: string) => {
         router.get(window.location.pathname, { period }, {
@@ -474,8 +487,8 @@ export default function Index({
                                             {formatCurrency(comparisonData.totals.revenue.v2, currencySymbol)}
                                         </p>
                                     </div>
-                                    <div className={`text-sm font-semibold ${comparisonData.totals.revenue.growth >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                                        {comparisonData.totals.revenue.growth >= 0 ? '+' : ''}{comparisonData.totals.revenue.growth}%
+                                    <div className={`text-sm font-semibold ${growthColor(comparisonData.totals.revenue.growth)}`}>
+                                        {formatGrowth(comparisonData.totals.revenue.growth)}
                                     </div>
                                 </div>
                             </div>
@@ -496,8 +509,8 @@ export default function Index({
                                             {comparisonData.totals.sales.v2}
                                         </p>
                                     </div>
-                                    <div className={`text-sm font-semibold ${comparisonData.totals.sales.growth >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                                        {comparisonData.totals.sales.growth >= 0 ? '+' : ''}{comparisonData.totals.sales.growth}%
+                                    <div className={`text-sm font-semibold ${growthColor(comparisonData.totals.sales.growth)}`}>
+                                        {formatGrowth(comparisonData.totals.sales.growth)}
                                     </div>
                                 </div>
                             </div>
@@ -518,8 +531,8 @@ export default function Index({
                                             {formatCurrency(comparisonData.totals.profit.v2, currencySymbol)}
                                         </p>
                                     </div>
-                                    <div className={`text-sm font-semibold ${comparisonData.totals.profit.growth >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                                        {comparisonData.totals.profit.growth >= 0 ? '+' : ''}{comparisonData.totals.profit.growth}%
+                                    <div className={`text-sm font-semibold ${growthColor(comparisonData.totals.profit.growth)}`}>
+                                        {formatGrowth(comparisonData.totals.profit.growth)}
                                     </div>
                                 </div>
                             </div>
@@ -725,7 +738,7 @@ export default function Index({
                                         }`}>
                                             {index + 1}
                                         </span>
-                                        <h3 className="font-medium text-white truncate">{shop.name}</h3>
+                                        <h3 className="font-medium text-white truncate">{shopLabel(shop, shopPerformance)}</h3>
                                     </div>
                                     <div className="space-y-1">
                                         <div className="flex justify-between text-sm">
@@ -760,7 +773,7 @@ function KPICard({
 }: {
     label: string;
     value: string;
-    growth?: number;
+    growth?: number | null;
     subValue?: string;
     icon: React.ElementType;
     color: 'amber' | 'emerald' | 'blue' | 'purple' | 'rose';
@@ -786,9 +799,9 @@ function KPICard({
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{subValue}</p>
             )}
             {growth !== undefined && (
-                <p className={`mt-1 inline-flex items-center gap-1 text-xs ${growth >= 0 ? 'text-emerald-400' : 'text-red-400'}`}>
-                    {growth >= 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />}
-                    {growth >= 0 ? '+' : ''}{growth}%
+                <p className={`mt-1 inline-flex items-center gap-1 text-xs ${growthColor(growth)}`}>
+                    {growth !== null && (growth >= 0 ? <ArrowUpRight className="size-3" /> : <ArrowDownRight className="size-3" />)}
+                    {formatGrowth(growth)}
                 </p>
             )}
         </article>

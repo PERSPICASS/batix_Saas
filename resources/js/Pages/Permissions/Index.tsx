@@ -113,6 +113,7 @@ export default function Index({ users, selectedUser, modules, permissions }: Pro
                             </option>
                         ))}
                     </select>
+                    <p className="mt-3 text-sm text-slate-500 dark:text-slate-400">{t.permissions.fullAccessNote}</p>
                 </div>
 
                 {selectedUser && (

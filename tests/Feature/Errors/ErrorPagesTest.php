@@ -62,4 +62,24 @@ class ErrorPagesTest extends TestCase
             ->assertSee('Page introuvable')
             ->assertSee("Retour à l'accueil");
     }
+
+    public function test_an_unknown_address_speaks_the_visitors_language_and_french_by_default(): void
+    {
+        // Aucun middleware ne tourne sur une URL inconnue : la page suivait APP_LOCALE.
+        app()->setLocale('en');
+        $this->get('/inconnue/vraiment')->assertNotFound()->assertSee('Page introuvable');
+
+        app()->setLocale('fr');
+        $this->withUnencryptedCookie('locale', 'en')->get('/inconnue/vraiment')
+            ->assertNotFound()->assertDontSee('Page introuvable')->assertSee('lang="en"', false);
+    }
+
+    public function test_the_bare_account_address_opens_the_dashboard(): void
+    {
+        $code = $this->owner->code_user;
+
+        $this->actingAs($this->owner)->get("/{$code}")->assertRedirect(route('dashboard', ['code_user' => $code]));
+        // Un mot quelconque à la racine reste introuvable.
+        $this->get('/nimporte-quoi')->assertNotFound();
+    }
 }

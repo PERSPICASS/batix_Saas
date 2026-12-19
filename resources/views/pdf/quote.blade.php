@@ -60,13 +60,13 @@
                     </td>
                     <td class="right">{{ \App\Support\Unit::format($item->quantity, $item->product?->unit) }}</td>
                     @if ($showUnitPrices)
-                        <td class="right">{{ number_format($item->unit_price, 2, ',', ' ') }}</td>
+                        <td class="right">{{ format_amount($item->unit_price) }}</td>
                     @endif
                     @if ($showTaxRate)
                         <td class="right">{{ rtrim(rtrim(number_format($item->tax_rate, 2, ',', ' '), '0'), ',') }} %</td>
                     @endif
                     @if ($showAmounts)
-                        <td class="right">{{ number_format($item->line_total, 2, ',', ' ') }}</td>
+                        <td class="right">{{ format_amount($item->line_total) }}</td>
                     @endif
                 </tr>
             @endforeach
@@ -97,8 +97,8 @@
                             @foreach ($taxBreakdown as $band)
                                 <tr>
                                     <td>{{ rtrim(rtrim(number_format($band['rate'], 2, ',', ' '), '0'), ',') }} %</td>
-                                    <td class="right">{{ number_format($band['base'], 2, ',', ' ') }}</td>
-                                    <td class="right">{{ number_format($band['tax'], 2, ',', ' ') }}</td>
+                                    <td class="right">{{ format_amount($band['base']) }}</td>
+                                    <td class="right">{{ format_amount($band['tax']) }}</td>
                                 </tr>
                             @endforeach
                         </tbody>
@@ -107,15 +107,15 @@
                 <table class="totals">
                     <tr>
                         <td>{{ __('documents.subtotal_excl') }}</td>
-                        <td class="right amount">{{ number_format($quote->subtotal, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($quote->subtotal) }} {{ $currencySymbol }}</td>
                     </tr>
                     <tr>
                         <td>{{ __('documents.tax') }}</td>
-                        <td class="right amount">{{ number_format($quote->tax_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($quote->tax_amount) }} {{ $currencySymbol }}</td>
                     </tr>
                     <tr class="grand">
                         <td>{{ __('documents.grand_total') }}</td>
-                        <td class="right amount">{{ number_format($quote->total, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($quote->total) }} {{ $currencySymbol }}</td>
                     </tr>
                 </table>
             </td>

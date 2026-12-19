@@ -16,12 +16,13 @@ interface PerformanceItem {
 interface DashboardProps {
     stats: {
         todaySales: number;
-        salesTrend: number;
+        salesTrend: number | null;
         activeShops: number;
         totalShops: number;
         productsInStock: number;
         newProductsThisWeek: number;
         lowStockAlerts: number;
+        alertShop: string | null;
     };
     performanceData: {
         items: PerformanceItem[];
@@ -84,9 +85,9 @@ export default function Dashboard({ stats, performanceData, currentPeriod, recen
             label: t.dashboard.kpis.revenue,
             value: formatCurrency(stats.todaySales, currencySymbol),
             trend: stats.salesTrend,
-            trendLabel: stats.salesTrend >= 0 ? `+${stats.salesTrend}%` : `${stats.salesTrend}%`,
+            trendLabel: stats.salesTrend === null ? '—' : `${stats.salesTrend >= 0 ? '+' : ''}${stats.salesTrend}%`,
             icon: Wallet,
-            positive: stats.salesTrend >= 0,
+            positive: (stats.salesTrend ?? 0) >= 0,
         },
         {
             label: t.dashboard.kpis.activeShops,
@@ -105,7 +106,7 @@ export default function Dashboard({ stats, performanceData, currentPeriod, recen
             positive: true,
         },
         {
-            label: t.dashboard.kpis.stockAlerts,
+            label: stats.alertShop ? `${t.dashboard.kpis.stockAlerts} · ${stats.alertShop}` : t.dashboard.kpis.stockAlerts,
             value: stats.lowStockAlerts.toString(),
             trend: null,
             trendLabel: stats.lowStockAlerts > 0 ? t.dashboard.kpis.toProcess : t.dashboard.kpis.ok,

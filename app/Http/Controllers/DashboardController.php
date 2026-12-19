@@ -58,7 +58,7 @@ class DashboardController extends Controller
         // Tendance CA
         $salesTrend = $yesterdaySales > 0 
             ? round((($todaySales - $yesterdaySales) / $yesterdaySales) * 100, 1)
-            : ($todaySales > 0 ? 100 : 0);
+            : null; // rien à comparer : « +100 % » ou « +0 % » ne voudraient rien dire
         
         // Boutiques actives
         $activeShops = $shops->where('is_active', true)->count();
@@ -89,13 +89,8 @@ class DashboardController extends Controller
         $recentActivities = $this->getRecentActivities($filterShopIds);
         
         // Récupérer le symbole de devise de la boutique active
-        $currencySymbol = 'FCFA';
-        if ($activeShopId) {
-            $activeShop = $shops->find($activeShopId);
-            if ($activeShop) {
-                $currencySymbol = $this->getCurrencySymbol($activeShop->currency ?? 'XOF');
-            }
-        }
+        $activeShop = $activeShopId ? $shops->find($activeShopId) : null;
+        $currencySymbol = get_currency_symbol($activeShop?->currency ?? 'XOF');
         
         $totalProducts = Product::whereIn('shop_id', $shopIds)->count();
         // Une vente à crédit est une vente : l'étape d'accueil ne doit pas la réclamer encore.
@@ -117,6 +112,8 @@ class DashboardController extends Controller
                 'productsInStock' => $productsInStock,
                 'newProductsThisWeek' => $newProductsThisWeek,
                 'lowStockAlerts' => $lowStockAlerts,
+                // Les alertes ne portent que sur elle : sans son nom, on les croit du compte entier.
+                'alertShop' => $activeShop?->name,
             ],
             'performanceData' => $performanceData,
             'currentPeriod' => $period,
@@ -281,17 +278,4 @@ class DashboardController extends Controller
             return $activity;
         }, array_slice($activities, 0, 5));
     }
-    
-    private function getCurrencySymbol(string $currency): string
-    {
-        return match($currency) {
-            'XOF', 'XAF' => 'FCFA',
-            'EUR' => '€',
-            'USD' => '$',
-            'GBP' => '£',
-            'MAD' => 'DH',
-            'TND' => 'DT',
-            default => $currency,
-        };
     }
-}

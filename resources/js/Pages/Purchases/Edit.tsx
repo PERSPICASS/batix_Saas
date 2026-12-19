@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/money';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -72,11 +73,13 @@ interface Props {
 // ── Combobox produit réutilisable par ligne ───────────────────────────────────
 function PurchaseProductCombobox({
     products,
+    currency,
     value,
     onChange,
     usedIds = [],
 }: {
     products: Product[];
+    currency: string;
     value: number | string;
     onChange: (id: string) => void;
     usedIds?: (number | string)[];
@@ -198,7 +201,7 @@ function PurchaseProductCombobox({
                                     </div>
                                     <span className="ml-3 shrink-0 text-xs text-slate-400">
                                         {parseFloat(product.purchase_price) > 0
-                                            ? `${parseFloat(product.purchase_price).toFixed(2)}`
+                                            ? formatMoney(parseFloat(product.purchase_price), currency)
                                             : '—'}
                                     </span>
                                 </button>
@@ -315,12 +318,7 @@ export default function PurchasesEdit({ code_user, suppliers, products, currency
         };
     }, [items, data.shipping_cost, data.tax_rate, data.discount_rate]);
 
-    const formatCurrency = (amount: number) => {
-        return new Intl.NumberFormat('fr-FR', {
-            style: 'currency',
-            currency: currency,
-        }).format(amount);
-    };
+    const formatCurrency = (amount: number) => formatMoney(amount, currency);
 
     const submit: FormEventHandler = (e) => {
         e.preventDefault();
@@ -475,6 +473,7 @@ export default function PurchasesEdit({ code_user, suppliers, products, currency
                                             <InputLabel value="Produit *" />
                                             <PurchaseProductCombobox
                                                 products={products}
+                                                currency={currency}
                                                 value={item.product_id}
                                                 onChange={(id) => updateItem(index, 'product_id', id)}
                                                 usedIds={items.map((it) => Number(it.product_id)).filter(Boolean)}

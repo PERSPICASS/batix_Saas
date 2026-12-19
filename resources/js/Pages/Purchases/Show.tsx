@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/money';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { 
@@ -115,12 +116,7 @@ export default function PurchasesShow({ code_user, purchase }: Props) {
         });
     };
 
-    const formatCurrency = (amount: string) => {
-        return new Intl.NumberFormat('fr-FR', {
-            style: 'currency',
-            currency: purchase.currency,
-        }).format(parseFloat(amount));
-    };
+    const formatCurrency = (amount: string) => formatMoney(parseFloat(amount), purchase.currency);
 
     const getStatusBadge = () => {
         const statusConfig = {

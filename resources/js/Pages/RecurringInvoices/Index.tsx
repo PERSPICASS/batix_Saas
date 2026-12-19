@@ -19,6 +19,7 @@ interface RecurringInvoice {
     next_invoice_date: string;
     total: number;
     is_active: boolean;
+    status: 'active' | 'inactive' | 'ended';
 }
 
 export default function RecurringInvoicesIndex({ recurringInvoices, filters = {} }: { recurringInvoices: any; filters?: any }) {
@@ -75,7 +76,7 @@ export default function RecurringInvoicesIndex({ recurringInvoices, filters = {}
             key: 'next_invoice_date',
             label: t.recurringInvoices.columns.nextInvoiceDate,
             render: (ri: RecurringInvoice) => (
-                <span className="text-sm text-slate-500 dark:text-slate-400">{new Date(ri.next_invoice_date).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB')}</span>
+                <span className="text-sm text-slate-500 dark:text-slate-400">{ri.is_active ? new Date(ri.next_invoice_date).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB') : '—'}</span>
             ),
         },
         {
@@ -92,7 +93,7 @@ export default function RecurringInvoicesIndex({ recurringInvoices, filters = {}
                         ? 'bg-green-500/20 text-green-300'
                         : 'bg-slate-500/20 text-slate-400'
                 }`}>
-                    {ri.is_active ? t.recurringInvoices.status.active : t.recurringInvoices.status.inactive}
+                    {t.recurringInvoices.status[ri.status]}
                 </span>
             ),
         },

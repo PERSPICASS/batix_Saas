@@ -71,18 +71,9 @@ export default function Edit({
         return labels[role as keyof typeof labels] || role;
     };
 
-    const getModuleLabel = (module: string) => {
-        const labels = {
-            products: t.profile.overview.modules.products,
-            customers: t.profile.overview.modules.customers,
-            invoices: t.profile.overview.modules.invoices,
-            sales: t.profile.overview.modules.sales,
-            stocks: t.profile.overview.modules.stocks,
-            inventory: t.profile.overview.modules.inventory,
-            reports: t.profile.overview.modules.reports,
-        };
-        return labels[module as keyof typeof labels] || module;
-    };
+    // Les libellés de la page Permissions : une seule liste, sinon un module ajouté là-bas
+    // s'affiche ici sous son nom technique.
+    const getModuleLabel = (module: string) => (t.users.modules as Record<string, string>)[module] ?? module;
 
     return (
         <AuthenticatedLayout

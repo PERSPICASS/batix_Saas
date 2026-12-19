@@ -61,7 +61,7 @@ class PurchaseOrderPdfTest extends TestCase
         $this->assertStringContainsString($purchase->reference, $html);
         $this->assertStringContainsString('SOCOCIM Distribution', $html);
         $this->assertStringContainsString('Ciment CPJ 45', $html);
-        $this->assertStringContainsString('90 000,00', $html);
+        $this->assertStringContainsString('90 000', $html);
         $this->assertStringContainsString('Frais de port', $html);
         $this->assertStringContainsString('Livrer avant 10h', $html);
         // The document goes to the supplier: the internal note must never be on it.
@@ -95,7 +95,7 @@ class PurchaseOrderPdfTest extends TestCase
 
         $html = $this->render($this->purchase);
         $this->assertStringContainsString('P.U. HT', $html);
-        $this->assertStringContainsString('92 500,00', $html);
+        $this->assertStringContainsString('92 500', $html);
     }
 
     public function test_unticking_both_prints_a_list_of_quantities_to_price(): void
@@ -118,7 +118,7 @@ class PurchaseOrderPdfTest extends TestCase
         $html = $this->render($purchase);
         $this->assertStringContainsString('Ciment CPJ 45', $html);
         $this->assertStringContainsString('>20<', $html);
-        foreach (['P.U. HT', '4 500,00', '90 000,00', 'Sous-total', 'TOTAL', 'TVA'] as $hidden) {
+        foreach (['P.U. HT', '4 500', '90 000', 'Sous-total', 'TOTAL', 'TVA'] as $hidden) {
             $this->assertStringNotContainsString($hidden, $html, "« {$hidden} » should not be printed");
         }
     }
@@ -129,7 +129,7 @@ class PurchaseOrderPdfTest extends TestCase
 
         $html = $this->render($this->purchase);
         $this->assertStringNotContainsString('P.U. HT', $html);
-        $this->assertStringNotContainsString('4 500,00', $html);
-        $this->assertStringContainsString('90 000,00', $html);
+        $this->assertStringNotContainsString('4 500', $html);
+        $this->assertStringContainsString('90 000', $html);
     }
 }

@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import { Link, usePage, router } from '@inertiajs/react';
 import {
     PropsWithChildren,
@@ -97,7 +98,7 @@ export default function Authenticated({
     const { t } = useLocale();
     const user = page.props.auth?.user;
     const routeParams = page.props.routeParams as { code_user: string | null; shop_slug: string | null };
-    const shopsFromProps = page.props.shops as Array<{ id: number; name: string; slug: string; is_active: boolean }> || [];
+    const shopsFromProps = page.props.shops as Array<{ id: number; name: string; city?: string | null; slug: string; is_active: boolean }> || [];
     const activeShopFromProps = page.props.activeShop as { id: number; name: string; slug: string } | null;
     const lowStockCount = (page.props.lowStockCount as number | null) ?? 0;
 
@@ -190,6 +191,7 @@ export default function Authenticated({
         ? shopsFromProps.filter(shop => shop.is_active).map(shop => ({
             id: shop.id.toString(),
             name: shop.name,
+            city: shop.city,
             slug: shop.slug,
         }))
         : [];
@@ -853,7 +855,7 @@ export default function Authenticated({
                                                         : 'text-slate-800 hover:bg-slate-200 dark:text-slate-200 dark:hover:bg-white/10'
                                                 }`}
                                             >
-                                                {shop.name}
+                                                {shopLabel(shop, shops)}
                                             </button>
                                         ))}
                                         <hr className="my-1 border-slate-300 dark:border-white/10" />
@@ -1022,11 +1024,13 @@ export default function Authenticated({
                 <OfflineBanner />
                 {!isPlatformAdmin && (
                     <AiChatWidget
+                        onLeft={hideSidebar}
                         codeUser={routeParams.code_user ?? ''}
                         hasAccess={subscription?.has_ai_assistant ?? false}
                     />
                 )}
-                {!isPlatformAdmin && (
+                {/* Pas à la caisse (hideSidebar) : il y cachait la remise du ticket. */}
+                {!isPlatformAdmin && !hideSidebar && (
                     <>
                         {/*
                           * Bouton Avis : à GAUCHE du bouton IA, pas au-dessus. Empilé en
