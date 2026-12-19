@@ -1,7 +1,8 @@
 import { shopLabel } from '@/utils/shop';
+import { useCatalog } from '@/hooks/useCatalog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
-import { Head, Link, useForm, usePage } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, KeyboardEvent as ReactKeyboardEvent, useEffect, useMemo, useState } from 'react';
 import { Calculator, FileText, Plus, Search, Trash2, UserRound, X } from 'lucide-react';
 import Currency, { useShopSettings } from '@/Components/Currency';
@@ -55,7 +56,8 @@ interface InvoiceItem {
 interface Props {
     customers: Customer[];
     shops: Shop[];
-    products: Product[];
+    products?: Product[];
+    selectedShopId: number;
 }
 
 /** Échéance par défaut : la même que pose le serveur à l'émission (Invoice::DEFAULT_DUE_DAYS). */
@@ -65,11 +67,12 @@ function addDays(ymd: string, days: number): string {
     return date.toISOString().split('T')[0];
 }
 
-export default function InvoicesCreate({ customers, shops, products }: Props) {
+export default function InvoicesCreate({ customers, shops, products: deferredProducts, selectedShopId }: Props) {
     const { t } = useLocale();
     const route = useRoute();
-    const { props } = usePage();
-    const activeShop = props.activeShop as { id: number; name: string } | null;
+    const { products, loading: catalogPending } = useCatalog(deferredProducts);
+    const [changingShop, setChangingShop] = useState(false);
+    const catalogLoading = catalogPending || changingShop;
     const { currencySymbol, defaultTaxRate } = useShopSettings();
 
     const [customerSearch, setCustomerSearch] = useState('');
@@ -93,7 +96,7 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
     const today = new Date().toISOString().split('T')[0];
 
     const { data, setData, post, processing, errors } = useForm({
-        shop_id: activeShop?.id || shops[0]?.id || 0,
+        shop_id: selectedShopId,
         customer_id: 0,
         invoice_date: today,
         due_date: addDays(today, 30),
@@ -193,6 +196,14 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
         setData('shop_id', shopId);
         setData('customer_id', 0);
         setCustomerSearch('');
+        // Le catalogue est celui d'une seule boutique. Son numéro reste dans l'adresse : une
+        // erreur de saisie ou un rechargement ramène la bonne boutique.
+        router.reload({
+            only: ['products', 'selectedShopId'],
+            data: { shop_id: shopId },
+            onStart: () => setChangingShop(true),
+            onFinish: () => setChangingShop(false),
+        });
 
         // Reset product selection if switching shop
         setItems((prev) =>
@@ -781,7 +792,7 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
                             ))
                         ) : (
                             <p className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">
-                                {t.invoices.form.noProducts}
+                                {catalogLoading ? t.common.misc.loading : t.invoices.form.noProducts}
                             </p>
                         )}
                     </div>

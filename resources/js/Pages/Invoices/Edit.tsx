@@ -1,7 +1,8 @@
 import { shopLabel } from '@/utils/shop';
+import { useCatalog } from '@/hooks/useCatalog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
-import { Head, Link, useForm } from '@inertiajs/react';
+import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEventHandler, useMemo, useState } from 'react';
 import { Calculator, FilePenLine, Plus, Trash2 } from 'lucide-react';
 import { useRoute } from '@/utils/route';
@@ -60,10 +61,12 @@ interface Props {
     invoice: Invoice;
     customers: Customer[];
     shops: Shop[];
-    products: Product[];
+    products?: Product[];
+    selectedShopId: number;
 }
 
-export default function InvoicesEdit({ invoice, customers, shops, products }: Props) {
+export default function InvoicesEdit({ invoice, customers, shops, products: deferredProducts, selectedShopId }: Props) {
+    const { products, loading: catalogLoading } = useCatalog(deferredProducts);
     const { t } = useLocale();
     const route = useRoute();
     const { currencySymbol, defaultTaxRate } = useShopSettings();
@@ -81,7 +84,7 @@ export default function InvoicesEdit({ invoice, customers, shops, products }: Pr
     );
 
     const { data, setData, put, processing, errors } = useForm({
-        shop_id: invoice.shop_id,
+        shop_id: selectedShopId,
         customer_id: invoice.customer_id,
         invoice_date: invoice.invoice_date,
         due_date: invoice.due_date,
@@ -189,7 +192,11 @@ export default function InvoicesEdit({ invoice, customers, shops, products }: Pr
                                 <select
                                     id="shop_id"
                                     value={data.shop_id}
-                                    onChange={(e) => setData('shop_id', Number(e.target.value))}
+                                    onChange={(e) => {
+                                        const shopId = Number(e.target.value);
+                                        setData('shop_id', shopId);
+                                        router.reload({ only: ['products', 'selectedShopId'], data: { shop_id: shopId } });
+                                    }}
                                     className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 focus:border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-300 dark:border-white/15 dark:bg-slate-900/70 dark:text-slate-200"
                                 >
                                     <option value="">{t.invoices.form.selectShop}</option>
@@ -332,7 +339,12 @@ export default function InvoicesEdit({ invoice, customers, shops, products }: Pr
                                                 onChange={(e) => updateItem(index, 'product_id', e.target.value)}
                                                 className="w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-white/15 dark:bg-slate-950/70 dark:text-slate-200"
                                             >
-                                                <option value="">Sélectionner un produit</option>
+                                                <option value="">{catalogLoading ? t.common.misc.loading : t.invoices.form.selectProduct}</option>
+                                                {/* Le produit de la ligne, même absent de la liste : catalogue en
+                                                    cours de chargement, ou déclinaison d'un produit. */}
+                                                {item.product_id && !products.some((p) => p.id === Number(item.product_id)) && (
+                                                    <option value={item.product_id}>{item.product_name}</option>
+                                                )}
                                                 {products.map((product) => (
                                                     <option key={product.id} value={product.id}>
                                                         {product.name}

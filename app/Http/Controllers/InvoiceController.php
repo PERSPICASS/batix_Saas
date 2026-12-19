@@ -94,30 +94,46 @@ class InvoiceController extends Controller
      *
      * @param  array<int, int>  $shopIds
      */
-    private function formChoices(array $shopIds): array
+    private function formChoices(array $shopIds, int $shopId): array
     {
         $columns = ['id', 'parent_id', 'shop_id', 'name', 'selling_price', 'tax_rate', 'has_variations'];
 
         return [
             Customer::whereIn('shop_id', $shopIds)->get(['id', 'shop_id', 'name']),
-            Product::whereIn('shop_id', $shopIds)
+            // Une seule boutique, et après l'affichage de la page : tout le catalogue de
+            // toutes les boutiques pesait 1,8 Mo dans le HTML.
+            Inertia::defer(fn () => Product::where('shop_id', $shopId)
                 ->whereNull('parent_id')
                 ->with(['variations' => fn ($q) => $q->where('is_active', true)->orderBy('name')->select($columns)])
-                ->get($columns),
+                ->get($columns)),
         ];
+    }
+
+    /** La boutique choisie dans le formulaire, sinon celle proposée, si elle est accessible. */
+    private function formShopId(Request $request, array $shopIds, ?int $default): int
+    {
+        foreach ([$request->integer('shop_id'), (int) $default] as $id) {
+            if (in_array($id, $shopIds, true)) {
+                return $id;
+            }
+        }
+
+        return (int) ($shopIds[0] ?? 0);
     }
 
     /**
      * Show the form for creating a new resource.
      */
-    public function create(): Response
+    public function create(Request $request): Response
     {
         $shops = Auth::user()->accessibleShops();
         $shopIds = $shops->pluck('id');
         
-        [$customers, $products] = $this->formChoices($shopIds->all());
+        $shopId = $this->formShopId($request, $shopIds->all(), get_active_shop_id());
+        [$customers, $products] = $this->formChoices($shopIds->all(), $shopId);
 
         return Inertia::render('Invoices/Create', [
+            'selectedShopId' => $shopId,
             'shops' => $shops,
             'customers' => $customers,
             'products' => $products,
@@ -254,7 +270,7 @@ class InvoiceController extends Controller
     /**
      * Show the form for editing the specified resource.
      */
-    public function edit(string $code_user, Invoice $invoice): Response
+    public function edit(Request $request, string $code_user, Invoice $invoice): Response
     {
         if (!Auth::user()->accessibleShopsQuery()->where('id', $invoice->shop_id)->exists()) {
             abort(403);
@@ -267,11 +283,13 @@ class InvoiceController extends Controller
         $shops = Auth::user()->accessibleShops();
         $shopIds = $shops->pluck('id');
         
-        [$customers, $products] = $this->formChoices($shopIds->all());
+        $shopId = $this->formShopId($request, $shopIds->all(), $invoice->shop_id);
+        [$customers, $products] = $this->formChoices($shopIds->all(), $shopId);
         
         $invoice->load('items');
         
         return Inertia::render('Invoices/Edit', [
+            'selectedShopId' => $shopId,
             'invoice' => $invoice,
             'shops' => $shops,
             'customers' => $customers,

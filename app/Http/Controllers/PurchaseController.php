@@ -109,11 +109,11 @@ class PurchaseController extends Controller
             $q->where('shops.id', $activeShopId);
         })->where('is_active', true)->get();
 
-        $products = Product::where('shop_id', $activeShopId)
+        $products = Inertia::defer(fn () => Product::where('shop_id', $activeShopId)
             ->where('is_active', true)
             ->whereNull('parent_id')
             ->with('category:id,name')
-            ->get(['id', 'name', 'sku', 'purchase_price', 'category_id']);
+            ->get(['id', 'name', 'sku', 'purchase_price', 'category_id']));
 
         return Inertia::render('Purchases/Create', [
             'code_user' => $codeUser,
@@ -287,17 +287,17 @@ class PurchaseController extends Controller
                 ->with('error', 'Seuls les bons de commande en brouillon peuvent être modifiés.');
         }
 
-        $purchase->load(['items.product']);
+        $purchase->load(['items.product.category:id,name']);
 
         $suppliers = Supplier::whereHas('shops', function ($q) use ($activeShopId) {
             $q->where('shops.id', $activeShopId);
         })->where('is_active', true)->get();
 
-        $products = Product::where('shop_id', $activeShopId)
+        $products = Inertia::defer(fn () => Product::where('shop_id', $activeShopId)
             ->where('is_active', true)
             ->whereNull('parent_id')
             ->with('category:id,name')
-            ->get(['id', 'name', 'sku', 'purchase_price', 'category_id']);
+            ->get(['id', 'name', 'sku', 'purchase_price', 'category_id']));
 
         return Inertia::render('Purchases/Edit', [
             'code_user' => $codeUser,

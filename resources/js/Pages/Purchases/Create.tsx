@@ -1,4 +1,5 @@
 import { formatMoney } from '@/utils/money';
+import { useCatalog } from '@/hooks/useCatalog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -42,19 +43,21 @@ interface PurchaseItem {
 interface Props {
     code_user: string;
     suppliers: Supplier[];
-    products: Product[];
+    products?: Product[];
     currency: string;
 }
 
 // ── Combobox produit réutilisable par ligne ───────────────────────────────────
 function PurchaseProductCombobox({
     products,
+    loading,
     currency,
     value,
     onChange,
     usedIds = [],
 }: {
     products: Product[];
+    loading: boolean;
     currency: string;
     value: number | string;
     onChange: (id: string) => void;
@@ -142,7 +145,7 @@ function PurchaseProductCombobox({
                 <div className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-white/10 bg-slate-900 shadow-2xl">
                     {filtered.length === 0 ? (
                         <div className="px-4 py-3 text-sm text-slate-500 text-center">
-                            {t.purchases.form.noProducts}
+                            {loading ? t.common.misc.loading : t.purchases.form.noProducts}
                         </div>
                     ) : (
                         filtered.map((product) => {
@@ -191,7 +194,8 @@ function PurchaseProductCombobox({
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function PurchasesCreate({ code_user, suppliers, products, currency }: Props) {
+export default function PurchasesCreate({ code_user, suppliers, products: deferredProducts, currency }: Props) {
+    const { products, loading: catalogLoading } = useCatalog(deferredProducts);
     const { t } = useLocale();
     const route = useRoute();
 
@@ -445,6 +449,7 @@ export default function PurchasesCreate({ code_user, suppliers, products, curren
                                             <InputLabel value={`${t.purchases.form.product} *`} />
                                             <PurchaseProductCombobox
                                                 products={products}
+                                                loading={catalogLoading}
                                                 currency={currency}
                                                 value={item.product_id}
                                                 onChange={(id) => updateItem(index, 'product_id', id)}
