@@ -20,8 +20,10 @@ class SetGuestLocale
     {
         $locale = $request->cookie('locale');
 
-        if ($request->user() === null && in_array($locale, ['fr', 'en'], true)) {
-            app()->setLocale($locale);
+        if ($request->user() === null) {
+            // Première visite, pas encore de cookie : le français, comme l'interface
+            // (LocaleContext), et non APP_LOCALE qui vaut « en » en production.
+            app()->setLocale(in_array($locale, ['fr', 'en'], true) ? $locale : 'fr');
         }
 
         return $next($request);

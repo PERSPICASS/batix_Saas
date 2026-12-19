@@ -44,6 +44,8 @@ class AuditDepotPricesCommandTest extends TestCase
     {
         $product = Product::factory()->create([
             'shop_id' => $this->shop->id,
+            // Fixe : la commande coupe les noms à 34 caractères, un nom tiré au sort dépassait parfois.
+            'name' => 'Ciment CPJ 45',
             'purchase_price' => $shopPrice,
             'average_cost' => $average,
             'stock_quantity' => $stock,
