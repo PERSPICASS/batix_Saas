@@ -1,3 +1,4 @@
+import { useCatalog } from '@/hooks/useCatalog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, router } from '@inertiajs/react';
@@ -44,7 +45,8 @@ function lineTaxRate(
     return rate === null || rate === undefined ? shopDefault : Number(rate);
 }
 
-export default function CreateQuote({ customers, products }: { customers: Customer[]; products: Product[] }) {
+export default function CreateQuote({ customers, products: deferredProducts }: { customers: Customer[]; products?: Product[] }) {
+    const { products, loading: catalogLoading } = useCatalog(deferredProducts);
     const route = useRoute();
     const { currencySymbol, defaultTaxRate } = useShopSettings();
     const [loading, setLoading] = useState(false);
@@ -566,7 +568,7 @@ export default function CreateQuote({ customers, products }: { customers: Custom
                                 </button>
                             ))
                         ) : (
-                            <p className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">{t.quotes.form.noProducts}</p>
+                            <p className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">{catalogLoading ? t.common.misc.loading : t.quotes.form.noProducts}</p>
                         )}
                     </div>
                 </div>

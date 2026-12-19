@@ -1,4 +1,5 @@
 import { formatMoney } from '@/utils/money';
+import { useCatalog } from '@/hooks/useCatalog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -42,6 +43,7 @@ interface PurchaseItem {
 interface ExistingPurchaseItem {
     id: number;
     product_id: number;
+    product: Product | null;
     quantity_ordered: number;
     unit_price: string;
     tax_rate: string;
@@ -65,7 +67,7 @@ interface Purchase {
 interface Props {
     code_user: string;
     suppliers: Supplier[];
-    products: Product[];
+    products?: Product[];
     currency: string;
     purchase: Purchase;
 }
@@ -73,12 +75,14 @@ interface Props {
 // ── Combobox produit réutilisable par ligne ───────────────────────────────────
 function PurchaseProductCombobox({
     products,
+    loading,
     currency,
     value,
     onChange,
     usedIds = [],
 }: {
     products: Product[];
+    loading: boolean;
     currency: string;
     value: number | string;
     onChange: (id: string) => void;
@@ -166,7 +170,7 @@ function PurchaseProductCombobox({
                 <div className="absolute z-50 mt-1 w-full max-h-60 overflow-y-auto rounded-lg border border-white/10 bg-slate-900 shadow-2xl">
                     {filtered.length === 0 ? (
                         <div className="px-4 py-3 text-sm text-slate-500 text-center">
-                            {t.purchases.form.noProducts}
+                            {loading ? t.common.misc.loading : t.purchases.form.noProducts}
                         </div>
                     ) : (
                         filtered.map((product) => {
@@ -215,7 +219,9 @@ function PurchaseProductCombobox({
 }
 // ─────────────────────────────────────────────────────────────────────────────
 
-export default function PurchasesEdit({ code_user, suppliers, products, currency, purchase }: Props) {
+export default function PurchasesEdit({ code_user, suppliers, products: deferredProducts, currency, purchase }: Props) {
+    const ownProducts = useMemo(() => purchase.items.map((i) => i.product).filter((p): p is Product => p !== null), [purchase.items]);
+    const { products, loading: catalogLoading } = useCatalog(deferredProducts, ownProducts);
     const { t } = useLocale();
     const route = useRoute();
 
@@ -473,6 +479,7 @@ export default function PurchasesEdit({ code_user, suppliers, products, currency
                                             <InputLabel value="Produit *" />
                                             <PurchaseProductCombobox
                                                 products={products}
+                                                loading={catalogLoading}
                                                 currency={currency}
                                                 value={item.product_id}
                                                 onChange={(id) => updateItem(index, 'product_id', id)}

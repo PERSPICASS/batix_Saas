@@ -323,6 +323,8 @@ export default function SalesCreate({ shops, customers, products, categories = [
         return tile && tile.track_stock !== false && item.quantity > Number(tile.stock_quantity) ? Number(tile.stock_quantity) : null;
     };
     const lineOverCap = (item: CartItem) => cap !== null && item.list_price > 0 && item.unit_price < floorOf(item.list_price);
+    // Moitié prix ou moins : plus souvent une faute de frappe qu'une remise.
+    const suspiciousPrice = (item: CartItem) => item.list_price > 0 && item.unit_price <= item.list_price / 2;
     const listTotal = cart.reduce((sum, i) => sum + i.list_price * i.quantity, 0);
     const overCap = cap !== null && (cart.some(lineOverCap) || (listTotal > 0 && totals.subtotal - totals.discount < floorOf(listTotal)));
     const [discountLine, setDiscountLine] = useState<number | null>(null);
@@ -1040,9 +1042,10 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                             <p className="text-xs font-medium text-rose-300">{t.cashRegister.overStock(formatQuantity(overStock(item)!, item.unit, locale))}</p>
                                         )}
                                         {item.list_price > 0 && item.unit_price < item.list_price && (
-                                            <p className={`text-xs ${lineOverCap(item) ? 'text-rose-300' : 'text-amber-300'}`}>
+                                            <p className={`text-xs ${lineOverCap(item) || suspiciousPrice(item) ? 'font-medium text-rose-300' : 'text-amber-300'}`}>
                                                 {t.cashRegister.listPrice(formatCurrency(item.list_price))} · −{new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format((1 - item.unit_price / item.list_price) * 100)} %
                                                 {lineOverCap(item) && <> — {t.cashRegister.overCap(capLabel)}</>}
+                                                {!lineOverCap(item) && suspiciousPrice(item) && <> — {t.cashRegister.checkPrice}</>}
                                             </p>
                                         )}
                                     </li>
@@ -1108,6 +1111,14 @@ export default function SalesCreate({ shops, customers, products, categories = [
                             <span className="text-base font-semibold text-white">{t.sales.pos.totalToPay}</span>
                             <span className="text-3xl font-extrabold text-white"><Currency amount={totals.total} /></span>
                         </div>
+                        {/* Répété ici : sur un petit écran, la ligne concernée est souvent hors de vue. */}
+                        {cart.filter((item) => suspiciousPrice(item) || overStock(item) !== null).slice(0, 2).map((item) => (
+                            <p key={item.product_id} className="text-xs font-medium text-rose-300">
+                                {item.product_name} : {overStock(item) !== null
+                                    ? t.cashRegister.overStock(formatQuantity(overStock(item)!, item.unit, locale))
+                                    : `${t.cashRegister.listPrice(formatCurrency(item.list_price))}, ${t.cashRegister.checkPrice}`}
+                            </p>
+                        ))}
                         {offline && !sessionHere && <p className="text-xs text-slate-400">{t.cashRegister.offlineAllowed}</p>}
                         <div className="flex gap-2">
                             {!exchange && !preorder && (

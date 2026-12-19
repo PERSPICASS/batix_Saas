@@ -1,4 +1,5 @@
 import { shopLabel } from '@/utils/shop';
+import { useCatalog } from '@/hooks/useCatalog';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, useForm } from '@inertiajs/react';
@@ -42,7 +43,7 @@ interface Product {
 interface Props {
     shops: Shop[];
     customers: Customer[];
-    products: Product[];
+    products?: Product[];
 }
 
 interface PreorderItem {
@@ -65,7 +66,8 @@ const emptyItem = (): PreorderItem => ({
     deposit_amount: 0,
 });
 
-export default function Create({ shops, customers, products }: Props) {
+export default function Create({ shops, customers, products: deferredProducts }: Props) {
+    const { products, loading: catalogLoading } = useCatalog(deferredProducts);
     const { t } = useLocale();
     const { formatCurrency } = useShopSettings();
 
@@ -467,7 +469,7 @@ export default function Create({ shops, customers, products }: Props) {
                                 </div>
                             ))
                         ) : (
-                            <p className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">{t.preorders.form.productModal.noResults}</p>
+                            <p className="px-3 py-2 text-sm text-slate-500 dark:text-slate-400">{catalogLoading ? t.common.misc.loading : t.preorders.form.productModal.noResults}</p>
                         )}
                     </div>
                 </div>

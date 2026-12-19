@@ -69,13 +69,13 @@ class PreorderController extends Controller
             ? Customer::where('shop_id', $activeShopId)->get(['id', 'name', 'email', 'phone'])
             : collect([]);
         $columns = ['id', 'parent_id', 'name', 'sku', 'selling_price', 'has_variations'];
-        $products = $activeShopId
+        $products = Inertia::defer(fn () => $activeShopId
             ? Product::where('shop_id', $activeShopId)
                 ->where('is_active', true)
                 ->whereNull('parent_id')
                 ->with(['variations' => fn($q) => $q->where('is_active', true)->orderBy('name')->select($columns)])
                 ->get($columns)
-            : collect([]);
+            : collect([]));
 
         return Inertia::render('Preorders/Create', [
             'shops' => $shops,

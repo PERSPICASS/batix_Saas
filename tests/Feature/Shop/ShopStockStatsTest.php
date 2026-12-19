@@ -107,9 +107,15 @@ class ShopStockStatsTest extends TestCase
             'purchases/create' => ['name', 'sku', 'purchase_price', 'category'],
         ];
         foreach ($forms as $path => $fields) {
-            $props = $this->actingAs($this->owner)->withSession(['active_shop_id' => $this->shop->id])
-                ->get("/{$this->owner->code_user}/{$path}")->assertOk()->viewData('page')['props'];
-            $row = collect(json_decode(json_encode($props['products']), true))->firstWhere('id', $product->id);
+            $row = null;
+            $this->actingAs($this->owner)->withSession(['active_shop_id' => $this->shop->id])
+                ->get("/{$this->owner->code_user}/{$path}")->assertOk()
+                ->assertInertia(function ($page) use (&$row, $product) {
+                    // Le catalogue n'alourdit pas la page : il arrive juste après.
+                    $page->missing('products')->loadDeferredProps(function ($page) use (&$row, $product) {
+                        $row = collect($page->toArray()['props']['products'])->firstWhere('id', $product->id);
+                    });
+                });
 
             foreach ($fields as $field) {
                 $this->assertArrayHasKey($field, $row, "$path: $field");
@@ -120,5 +126,33 @@ class ShopStockStatsTest extends TestCase
                 $this->assertSame([$variation->id], array_column($row['variations'], 'id'), $path);
             }
         }
+    }
+
+    public function test_the_invoice_form_loads_the_catalogue_of_the_chosen_shop_only(): void
+    {
+        $mine = $this->product(['name' => 'Ciment', 'is_active' => true]);
+        $second = Shop::factory()->create(['user_id' => $this->owner->id]);
+        $there = $this->product(['name' => 'Clou', 'is_active' => true, 'shop_id' => $second->id]);
+        $foreign = Shop::factory()->create();
+        $theirs = $this->product(['name' => 'Secret', 'is_active' => true, 'shop_id' => $foreign->id]);
+
+        $load = function (?int $shopId) {
+            $seen = [];
+            $this->actingAs($this->owner)->withSession(['active_shop_id' => $this->shop->id])
+                ->get("/{$this->owner->code_user}/factures/create" . ($shopId ? "?shop_id={$shopId}" : ''))->assertOk()
+                ->assertInertia(function ($page) use (&$seen) {
+                    $seen['shop'] = $page->toArray()['props']['selectedShopId'];
+                    $page->loadDeferredProps(function ($page) use (&$seen) {
+                        $seen['products'] = array_column($page->toArray()['props']['products'], 'id');
+                    });
+                });
+
+            return $seen;
+        };
+
+        $this->assertSame(['shop' => $this->shop->id, 'products' => [$mine->id]], $load(null));
+        $this->assertSame(['shop' => $second->id, 'products' => [$there->id]], $load($second->id));
+        // La boutique d'un autre compte : on retombe sur la sienne.
+        $this->assertSame(['shop' => $this->shop->id, 'products' => [$mine->id]], $load($foreign->id));
     }
 }
