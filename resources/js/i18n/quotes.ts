@@ -32,6 +32,7 @@ export const quotes = {
             totalQuotes: 'Total devis',
             pending: 'En attente',
             accepted: 'Acceptés',
+            expired: 'Expirés',
         },
         search: {
             placeholder: 'Rechercher par N° devis ou client...',
@@ -124,6 +125,7 @@ export const quotes = {
             totalQuotes: 'Total quotes',
             pending: 'Pending',
             accepted: 'Accepted',
+            expired: 'Expired',
         },
         search: {
             placeholder: 'Search by quote # or customer...',

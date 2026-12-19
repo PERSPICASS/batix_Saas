@@ -60,10 +60,6 @@ class CreditNote extends Model
                 $creditNote->credit_note_number = static::generateNumber($creditNote->shop_id);
             }
         });
-
-        // Le total du client est net des avoirs : sans cela, créditer une facture payée
-        // laisserait le client crédité de la totalité de son achat.
-        static::saved(fn ($creditNote) => $creditNote->customer?->updateTotalPurchases());
     }
 
     /**

@@ -4,6 +4,7 @@ import Currency from '@/Components/Currency';
 import { FormEventHandler } from 'react';
 import { useRoute } from '@/utils/route';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatDateTime } from '@/utils/dateFormat';
 import InputError from '@/Components/InputError';
 import FneCustomerFields, { FneTemplate, isCoteDIvoire } from '@/Components/FneCustomerFields';
 
@@ -17,7 +18,7 @@ interface CreditMovement { id: number; amount: number; type: string; notes: stri
 interface Props { customer: Customer; shops: Shop[]; credit: { balance: number; movements: CreditMovement[] } }
 
 export default function CustomersEdit({ customer, shops, credit }: Props) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const route = useRoute();
 
     const { data, setData, put, processing, errors } = useForm({
@@ -145,7 +146,7 @@ export default function CustomersEdit({ customer, shops, credit }: Props) {
                                             <Link href={route('sales.show', { sale: m.sale.id })} className="underline">{m.notes ?? m.sale.ticket_number}</Link>
                                         ) : m.notes}
                                     </p>
-                                    <p className="text-xs text-slate-500">{new Date(m.date).toLocaleString()}</p>
+                                    <p className="text-xs text-slate-500">{formatDateTime(m.date, locale)}</p>
                                 </div>
                                 <span className={`shrink-0 font-semibold ${m.amount >= 0 ? 'text-emerald-600 dark:text-emerald-400' : 'text-rose-600 dark:text-rose-400'}`}>
                                     {m.amount >= 0 ? '+' : '-'}<Currency amount={Math.abs(m.amount)} />

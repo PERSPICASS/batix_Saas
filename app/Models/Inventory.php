@@ -51,7 +51,7 @@ class Inventory extends Model
      */
     public static function generateInventoryNumber($shopId): string
     {
-        return DocumentNumber::next(self::where('shop_id', $shopId), 'inventory_number', 'INV-' . now()->format('Ym'));
+        return DocumentNumber::next(self::where('shop_id', $shopId), 'inventory_number', 'IVT-' . now()->format('Ym'));
     }
 
     public function shop(): BelongsTo

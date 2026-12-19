@@ -57,6 +57,7 @@ interface StockMovement {
     movement_date: string;
     // nullable : auteur supprimé ou écriture système (voir Stocks/Index.tsx)
     user: { id: number; name: string } | null;
+    is_system: boolean;
 }
 
 interface Props {
@@ -519,7 +520,7 @@ export default function ProductsEdit({ product, shops, categories, subcategories
                                             <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
                                                 {new Date(movement.movement_date).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB')}
                                                 {' · '}
-                                                {movement.user?.name ?? t.stocks.unknownAuthor}
+                                                {movement.user?.name ?? (movement.is_system ? t.stocks.systemAuthor : t.stocks.unknownAuthor)}
                                             </p>
                                         </div>
                                         <span className={`shrink-0 font-semibold ${movement.quantity > 0 ? 'text-green-500' : 'text-red-400'}`}>

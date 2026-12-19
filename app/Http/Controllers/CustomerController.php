@@ -3,7 +3,10 @@
 namespace App\Http\Controllers;
 
 use App\Models\Customer;
+use App\Models\Preorder;
+use App\Models\RecurringInvoice;
 use App\Services\ActivityLogger;
+use App\Support\CustomerFigures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
@@ -44,7 +47,8 @@ class CustomerController extends Controller
             });
         }
 
-        $customers = $query->withSum('credits as credit_balance', 'amount')->paginate(20);
+        $customers = $query->withSum('credits as credit_balance', 'amount')->paginate(20)->withQueryString();
+        CustomerFigures::attach($customers->getCollection());
 
         return Inertia::render('Customers/Index', [
             'customers' => $customers,
@@ -193,6 +197,14 @@ class CustomerController extends Controller
         // Son avoir disparaîtrait avec lui (cascade) : c'est de l'argent dû au client.
         if (($balance = $customer->creditBalance()) > 0) {
             return back()->with('error', "Ce client a encore un avoir de " . number_format($balance, 0, ',', ' ') . " : il ne peut pas être supprimé tant qu'il ne l'a pas utilisé.");
+        }
+
+        // Les factures suivent leur client en cascade : supprimer la fiche effaçait des pièces
+        // comptables, et avec elles les numéros déjà émis (d'où withTrashed).
+        if ($customer->invoices()->withTrashed()->exists() || $customer->quotes()->exists()
+            || $customer->sales()->exists() || RecurringInvoice::where('customer_id', $customer->id)->exists()
+            || Preorder::where('customer_id', $customer->id)->exists()) {
+            return back()->with('error', 'Ce client a des ventes, des factures ou des devis : il ne peut pas être supprimé. Modifiez sa fiche pour le passer en « Inactif ».');
         }
 
         // Sauvegarder le nom avant suppression

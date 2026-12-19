@@ -9,6 +9,7 @@ import { useState, useEffect } from 'react';
 import { PageProps } from '@/types';
 import { MONEY_METHODS } from '@/utils/paymentMethods';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatDate } from '@/utils/dateFormat';
 import { discountPercent, refundPreview } from '@/utils/saleReturn';
 import QuantityInput from '@/Components/QuantityInput';
 
@@ -99,7 +100,7 @@ const statusLabels: Record<string, string> = {
 };
 
 export default function SalesShow({ sale, auth, shareUrl }: Props) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const route = useRoute();
     const [displayedSale, setDisplayedSale] = useState<Sale>(sale);
     const { formatCurrency } = useShopSettings();
@@ -560,7 +561,7 @@ export default function SalesShow({ sale, auth, shareUrl }: Props) {
                                     <li key={p.id} className="flex justify-between">
                                         <span className="text-slate-400">
                                             {(t.common.payment as Record<string, string>)[p.method] ?? p.method}
-                                            {p.kind === 'credit_repayment' && ` · ${new Date(p.created_at).toLocaleDateString()}`}
+                                            {p.kind === 'credit_repayment' && ` · ${formatDate(p.created_at, locale)}`}
                                         </span>
                                         <span className="text-white"><Currency amount={parseFloat(p.amount)} /></span>
                                     </li>

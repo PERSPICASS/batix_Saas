@@ -41,7 +41,8 @@ class InvoiceController extends Controller
         $query = Invoice::with(['shop', 'customer', 'user'])
             ->withCount('creditNotes')
             ->whereIn('shop_id', $shopIds)
-            ->orderBy('invoice_date', 'desc');
+            ->orderByDesc('invoice_date')
+            ->orderByDesc('id');
 
         // Filtrer par boutique active si sélectionnée
         if ($activeShopId) {
@@ -50,7 +51,20 @@ class InvoiceController extends Controller
             $query->where('shop_id', $shopId);
         }
 
-        if ($status) {
+        // Compteurs avant filtre et recherche, sur toutes les pages : les compter dans la
+        // page reçue les arrêtait à 20 factures.
+        $countQuery = (clone $query)->withoutEagerLoads()->reorder();
+        $stats = [
+            'total' => (clone $countQuery)->count(),
+            'paid' => (clone $countQuery)->where('status', 'paid')->count(),
+            'sent' => (clone $countQuery)->where('status', 'sent')->count(),
+            'overdue' => (clone $countQuery)->overdue()->count(),
+        ];
+
+        // « En retard » est calculé, aucune facture n'a ce statut en base.
+        if ($status === 'overdue') {
+            $query->overdue();
+        } elseif ($status) {
             $query->where('status', $status);
         }
 
@@ -63,10 +77,11 @@ class InvoiceController extends Controller
             });
         }
 
-        $invoices = $query->paginate(20);
+        $invoices = $query->paginate(20)->withQueryString();
 
         return Inertia::render('Invoices/Index', [
             'invoices' => $invoices,
+            'stats' => $stats,
             'shops' => $shops,
             'filters' => $request->only(['shop_id', 'status', 'search']),
         ]);
@@ -111,7 +126,9 @@ class InvoiceController extends Controller
             ],
             'invoice_date' => 'required|date',
             'due_date' => 'nullable|date|after_or_equal:invoice_date',
-            'status' => 'required|in:draft,sent,paid,cancelled',
+            // Comme update() : encaisser et annuler passent par updateStatus(). Choisir
+            // « Payée » ici soldait une facture sans dire comment elle avait été réglée.
+            'status' => 'required|in:draft,sent',
             'payment_method' => 'nullable|in:cash,card,transfer,check,mobile',
             'discount_amount' => 'nullable|numeric|min:0',
             'notes' => 'nullable|string',
@@ -136,7 +153,7 @@ class InvoiceController extends Controller
         // Vérifier que la boutique appartient à l'utilisateur
         $shop = Auth::user()->accessibleShopsQuery()->findOrFail($validated['shop_id']);
 
-        if (in_array($validated['status'], ['sent', 'paid'], true)) {
+        if ($validated['status'] === 'sent') {
             app(FneService::class)->assertIssuable($shop, Customer::find($validated['customer_id']), array_column($validated['items'], 'tax_rate'));
         }
         
@@ -179,7 +196,7 @@ class InvoiceController extends Controller
 
         // Une facture créée directement émise sort sa marchandise tout de suite ; un
         // brouillon attendra son émission.
-        if (in_array($invoice->status, ['sent', 'paid'], true)) {
+        if ($invoice->status === 'sent') {
             $invoice->load('items')->releaseStock();
         }
 
@@ -418,7 +435,7 @@ class InvoiceController extends Controller
 
         $validated = $request->validate([
             'status' => 'required|in:paid,cancelled',
-            'payment_method' => 'nullable|in:cash,card,transfer,check,mobile',
+            'payment_method' => 'required_if:status,paid|nullable|in:cash,card,transfer,check,mobile',
         ]);
 
         $allowed = [
@@ -443,7 +460,7 @@ class InvoiceController extends Controller
 
         $attributes = ['status' => $to];
 
-        if ($to === 'paid' && !empty($validated['payment_method'])) {
+        if ($to === 'paid') {
             $attributes['payment_method'] = $validated['payment_method'];
         }
 

@@ -1,3 +1,11 @@
+/** Le numéro tel que le serveur le fabrique : préfixe, année et mois, compteur sur 4 chiffres. */
+const invoiceNumberExample = (prefix: string, n: number) => {
+    const now = new Date();
+    const clean = prefix.replace(/^-+|-+$/g, '') || 'INV';
+
+    return `${clean}-${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(n).padStart(4, '0')}`;
+};
+
 export const settings = {
     fr: {
         title: 'Paramètres de la Boutique',
@@ -32,7 +40,7 @@ export const settings = {
             logo: 'PNG, JPG, GIF ou SVG (max. 2MB)',
             clickToUpload: 'Cliquez pour uploader',
             logoDescription: 'Le logo sera affiché sur vos factures et tickets de vente',
-            invoicePrefix: 'Ex: FAC- → FAC-0001, INV- → INV-0001',
+            invoicePrefix: 'Ex: FAC, INV',
             invoiceFooterPlaceholder: 'Ex: Merci de votre confiance. Conditions de paiement: 30 jours',
             taxIdPlaceholder: 'Ex: 002345678000023',
         },
@@ -45,7 +53,7 @@ export const settings = {
         },
         error: 'Aucune boutique associée',
         required: '* requis',
-        numbersFormat: (prefix: string) => `Les factures seront numérotées: ${prefix || 'INV'}-0001, ${prefix || 'INV'}-0002, etc.`,
+        numbersFormat: (prefix: string) => `Les factures seront numérotées: ${invoiceNumberExample(prefix, 1)}, ${invoiceNumberExample(prefix, 2)}, etc.`,
     },
     en: {
         title: 'Shop Settings',
@@ -80,7 +88,7 @@ export const settings = {
             logo: 'PNG, JPG, GIF or SVG (max. 2MB)',
             clickToUpload: 'Click to upload',
             logoDescription: 'The logo will be displayed on your invoices and sales receipts',
-            invoicePrefix: 'E.g. FAC- → FAC-0001, INV- → INV-0001',
+            invoicePrefix: 'E.g. FAC, INV',
             invoiceFooterPlaceholder: 'E.g. Thank you for your business. Payment terms: 30 days',
             taxIdPlaceholder: 'E.g. 002345678000023',
         },
@@ -93,6 +101,6 @@ export const settings = {
         },
         error: 'No shop associated',
         required: '* required',
-        numbersFormat: (prefix: string) => `Invoices will be numbered: ${prefix || 'INV'}-0001, ${prefix || 'INV'}-0002, etc.`,
+        numbersFormat: (prefix: string) => `Invoices will be numbered: ${invoiceNumberExample(prefix, 1)}, ${invoiceNumberExample(prefix, 2)}, etc.`,
     },
 } as const;

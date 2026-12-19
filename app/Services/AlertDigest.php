@@ -2,11 +2,11 @@
 
 namespace App\Services;
 
-use App\Models\Invoice;
 use App\Models\Product;
 use App\Models\Sale;
 use App\Models\StockTransfer;
 use App\Models\User;
+use App\Support\Receivables;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -49,9 +49,8 @@ class AlertDigest
         $overdueSales = Sale::whereIn('shop_id', $ids)->where('status', 'pending')
             ->whereNotNull('credit_due_date')->whereDate('credit_due_date', '<', $today->toDateString())
             ->groupBy('shop_id')->selectRaw('shop_id, COUNT(*) AS n, SUM(remaining_amount) AS owed')->get()->keyBy('shop_id');
-        $overdueInvoices = Invoice::whereIn('shop_id', $ids)->where('status', 'sent')
-            ->whereNotNull('due_date')->whereDate('due_date', '<', $today->toDateString())
-            ->groupBy('shop_id')->selectRaw('shop_id, COUNT(*) AS n, SUM(total) AS owed')->get()->keyBy('shop_id');
+        $overdueInvoices = Receivables::invoices(collect($ids)->all())->overdue()
+            ->groupBy('invoices.shop_id')->selectRaw('invoices.shop_id, COUNT(*) AS n, SUM('.Receivables::INVOICE_OWED.') AS owed')->get()->keyBy('shop_id');
 
         $stock = Product::whereIn('shop_id', $ids)->whereNull('parent_id')->where('is_active', true)->where('track_stock', true)
             ->groupBy('shop_id')

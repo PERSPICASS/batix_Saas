@@ -102,7 +102,7 @@ class SubscriptionInvoice extends Model
      */
     public static function generateInvoiceNumber(): string
     {
-        return DocumentNumber::next(self::query(), 'invoice_number', 'INV-' . now()->format('Ym') . '-');
+        return DocumentNumber::next(self::query(), 'invoice_number', 'ABO-' . now()->format('Ym') . '-');
     }
 
     /**

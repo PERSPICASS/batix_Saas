@@ -13,6 +13,7 @@ import QuantityInput from '@/Components/QuantityInput';
 import CheckoutModal, { CheckoutResult } from '@/Components/Pos/CheckoutModal';
 import { useRoute } from '@/utils/route';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatTime } from '@/utils/dateFormat';
 import { enqueue, newClientUuid } from '@/offline/outbox';
 import { useOfflineSales } from '@/offline/useOfflineSales';
 import { cacheCatalog, readCatalog } from '@/offline/catalog';
@@ -23,7 +24,7 @@ import { LoyaltyRules, summarizeMethod } from '@/utils/checkout';
 import { findByCode, useBarcodeWedge } from '@/hooks/useBarcodeWedge';
 import {
     CashOutModal, CloseRegisterModal, HeldSale, HeldSalesModal, LastSale, OpenRegisterCard, RegisterOption,
-    SaleDoneModal, SessionSale, SessionSalesModal, SessionSummary, timeOf,
+    SaleDoneModal, SessionSale, SessionSalesModal, SessionSummary,
 } from '@/Components/Pos/RegisterPanels';
 import { printReceipt } from '@/utils/printReceipt';
 import PosReturnModal from '@/Components/Pos/PosReturnModal';
@@ -713,7 +714,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                     {sessionHere && session ? (
                         <p className="flex items-center gap-2 text-sm text-slate-300">
                             <span className="size-2 rounded-full bg-emerald-400" />
-                            {t.cashRegister.sessionLine(session.opened_by_name ?? '', timeOf(session.opened_at), session.register?.name ?? '')}
+                            {t.cashRegister.sessionLine(session.opened_by_name ?? '', formatTime(session.opened_at, locale), session.register?.name ?? '')}
                         </p>
                     ) : <span />}
                     <div className="flex flex-wrap gap-2">

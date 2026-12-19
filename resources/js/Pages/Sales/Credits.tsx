@@ -12,10 +12,12 @@ import {
     X,
 } from 'lucide-react';
 import { useState, useEffect, useRef } from 'react';
+import PaginationLinks from '@/Components/PaginationLinks';
 import { useRoute } from '@/utils/route';
 import { PageProps } from '@/types';
 import { MONEY_METHODS } from '@/utils/paymentMethods';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatDate } from '@/utils/dateFormat';
 import { useShopSettings } from '@/Components/Currency';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -49,10 +51,26 @@ interface CreditSale {
     notes: string | null;
 }
 
-interface PaginatedData {
-    data: CreditSale[];
+interface OwedInvoice {
+    id: number;
+    invoice_number: string;
+    invoice_date: string;
+    due_date: string | null;
+    customer: { name: string; phone: string | null };
+    shop: string;
+    total: number;
+    remaining_amount: number;
+    overdue: boolean;
+}
+
+/** La forme du paginateur de Laravel : les compteurs sont à la racine, pas dans `meta`. */
+interface PaginatedData<T = CreditSale> {
+    data: T[];
     links: any;
-    meta: any;
+    last_page: number;
+    from: number | null;
+    to: number | null;
+    total: number;
 }
 
 interface KPIs {
@@ -66,6 +84,8 @@ interface KPIs {
 
 interface Props extends PageProps {
     credits?: PaginatedData | null;
+    invoices?: PaginatedData<OwedInvoice> | null;
+    canViewInvoices?: boolean;
     shops?: Shop[] | null;
     kpis?: KPIs | null;
     filters?: {
@@ -429,8 +449,8 @@ function DueBadge({ sale }: { sale: CreditSale }) {
 
 // ─── Main Page ────────────────────────────────────────────────────────────────
 
-export default function Credits({ credits, shops = [], kpis, filters = {}, auth }: Props) {
-    const { t } = useLocale();
+export default function Credits({ credits, invoices, canViewInvoices = false, shops = [], kpis, filters = {}, auth }: Props) {
+    const { t, locale } = useLocale();
     const { formatCurrency, currencySymbol } = useShopSettings();
     const buildRoute = useRoute();
     const isFirstRender = useRef(true);
@@ -460,7 +480,10 @@ export default function Credits({ credits, shops = [], kpis, filters = {}, auth 
     const safeCredits: PaginatedData = {
         data: Array.isArray(credits?.data) ? credits.data : [],
         links: Array.isArray(credits?.links) ? credits.links : [],
-        meta: credits?.meta ?? { last_page: 1, from: 0, to: 0, total: 0 },
+        last_page: credits?.last_page ?? 1,
+        from: credits?.from ?? 0,
+        to: credits?.to ?? 0,
+        total: credits?.total ?? 0,
     };
 
     // Debounce search — skip au premier rendu
@@ -541,14 +564,14 @@ export default function Credits({ credits, shops = [], kpis, filters = {}, auth 
                     <KpiCard
                         label={t.credits.kpis.totalRemaining}
                         value={formatCurrency(safeKpis.total_remaining)}
-                        sub={`${safeKpis.total_count} vente${safeKpis.total_count !== 1 ? 's' : ''}`}
+                        sub={t.credits.kpis.documents(safeKpis.total_count)}
                         color="amber"
                         icon={CreditCard}
                     />
                     <KpiCard
                         label={t.credits.kpis.overdue}
                         value={formatCurrency(safeKpis.overdue_remaining)}
-                        sub={`${safeKpis.overdue_count} vente${safeKpis.overdue_count !== 1 ? 's' : ''}`}
+                        sub={t.credits.kpis.documents(safeKpis.overdue_count)}
                         color="red"
                         icon={AlertTriangle}
                     />
@@ -654,7 +677,8 @@ export default function Credits({ credits, shops = [], kpis, filters = {}, auth 
                 </div>
 
                 {/* ── Table ─────────────────────────────────────────── */}
-                <div className="rounded-2xl border border-slate-700/60 bg-slate-800/40 overflow-hidden">
+                {/* Masqué quand seules des factures sont dues : « Aucune créance » serait faux. */}
+                <div className={`rounded-2xl border border-slate-700/60 bg-slate-800/40 overflow-hidden ${safeCredits.data.length === 0 && invoices?.data.length ? 'hidden' : ''}`}>
                     {safeCredits.data.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-16 text-slate-500">
                             <CreditCard className="mb-3 h-10 w-10 opacity-30" />
@@ -806,10 +830,10 @@ export default function Credits({ credits, shops = [], kpis, filters = {}, auth 
                 </div>
 
                 {/* ── Pagination ────────────────────────────────────── */}
-                {safeCredits.meta?.last_page > 1 && (
+                {safeCredits.last_page > 1 && (
                     <div className="flex items-center justify-between text-sm text-slate-400">
                         <span>
-                            {safeCredits.meta.from}–{safeCredits.meta.to} sur {safeCredits.meta.total} créances
+                            {safeCredits.from}–{safeCredits.to} sur {safeCredits.total} créances
                         </span>
                         <div className="flex flex-wrap gap-1">
                             {safeCredits.links.map((link: any, i: number) => (
@@ -831,6 +855,59 @@ export default function Credits({ credits, shops = [], kpis, filters = {}, auth 
                     </div>
                 )}
             </div>
+
+            {/* ── Factures envoyées non payées ──────────────────────── */}
+            {invoices && invoices.data.length > 0 && (
+                <section className="mt-6 space-y-3">
+                    <h3 className="text-base font-semibold text-slate-900 dark:text-white">{t.credits.invoices.title}</h3>
+                    <div className="overflow-x-auto rounded-2xl border border-slate-700/60 bg-slate-800/40">
+                        <table className="w-full text-sm">
+                            <thead>
+                                <tr className="border-b border-slate-700/60 bg-slate-900/40 text-xs font-semibold uppercase tracking-wider text-slate-400">
+                                    <th className="px-4 py-3 text-left">{t.credits.invoices.customerInvoice}</th>
+                                    {safeShops.length > 1 && <th className="px-4 py-3 text-left">{t.credits.columns.shop}</th>}
+                                    <th className="px-4 py-3 text-left">{t.credits.columns.date}</th>
+                                    <th className="px-4 py-3 text-right">{t.credits.columns.total}</th>
+                                    <th className="px-4 py-3 text-right">{t.credits.columns.remaining}</th>
+                                    <th className="px-4 py-3 text-center">{t.credits.columns.dueDate2}</th>
+                                    {canViewInvoices && <th className="px-4 py-3 text-center">{t.credits.columns.actions}</th>}
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-slate-700/40">
+                                {invoices.data.map((invoice) => (
+                                    <tr key={invoice.id} className={invoice.overdue ? 'bg-red-500/5' : ''}>
+                                        <td className="px-4 py-3">
+                                            <div className="font-medium text-slate-900 dark:text-white">{invoice.customer.name}</div>
+                                            <div className="mt-0.5 font-mono text-xs text-slate-500">{invoice.invoice_number}</div>
+                                        </td>
+                                        {safeShops.length > 1 && <td className="px-4 py-3 text-xs text-slate-400">{invoice.shop}</td>}
+                                        <td className="whitespace-nowrap px-4 py-3 text-xs text-slate-400">{formatDate(invoice.invoice_date, locale)}</td>
+                                        <td className="whitespace-nowrap px-4 py-3 text-right font-medium text-white">{formatCurrency(invoice.total)}</td>
+                                        <td className={`whitespace-nowrap px-4 py-3 text-right font-semibold ${invoice.overdue ? 'text-red-400' : 'text-amber-400'}`}>
+                                            {formatCurrency(invoice.remaining_amount)}
+                                        </td>
+                                        <td className={`whitespace-nowrap px-4 py-3 text-center text-xs ${invoice.overdue ? 'font-semibold text-red-400' : 'text-slate-400'}`}>
+                                            {formatDate(invoice.due_date, locale)}
+                                            {invoice.overdue && <span className="block">{t.credits.status.overdue}</span>}
+                                        </td>
+                                        {canViewInvoices && (
+                                            <td className="px-4 py-3 text-center">
+                                                <Link
+                                                    href={buildRoute('invoices.show', { invoice: invoice.id })}
+                                                    className="inline-flex items-center gap-1 rounded-lg bg-amber-500/15 px-2.5 py-1.5 text-xs font-medium text-amber-400 hover:bg-amber-500/25"
+                                                >
+                                                    <Eye className="h-3.5 w-3.5" /> {t.credits.buttons.view}
+                                                </Link>
+                                            </td>
+                                        )}
+                                    </tr>
+                                ))}
+                            </tbody>
+                        </table>
+                    </div>
+                    {invoices.last_page > 1 && <PaginationLinks links={invoices.links} />}
+                </section>
+            )}
 
             {/* ── Modals ────────────────────────────────────────────── */}
             {payModal && (

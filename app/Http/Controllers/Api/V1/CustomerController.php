@@ -10,6 +10,7 @@ use App\Http\Requests\Api\V1\UpdateCustomerApiRequest;
 use App\Http\Resources\Api\V1\CustomerResource;
 use App\Models\Customer;
 use App\Services\ActivityLogger;
+use App\Support\CustomerFigures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
@@ -34,6 +35,7 @@ class CustomerController extends Controller
             })
             ->orderByDesc('updated_at')
             ->paginate($this->resolvePerPage($request));
+        CustomerFigures::attach($customers->getCollection());
 
         return CustomerResource::collection($customers);
     }
@@ -41,6 +43,8 @@ class CustomerController extends Controller
     public function show(Request $request, Customer $customer): CustomerResource
     {
         abort_unless(in_array($customer->shop_id, $this->resolveShopIds($request), true), 404);
+
+        CustomerFigures::attach([$customer]);
 
         return new CustomerResource($customer);
     }
@@ -67,6 +71,8 @@ class CustomerController extends Controller
         $customer->update($request->validated());
 
         ActivityLogger::updated($customer, [], $customer->name);
+
+        CustomerFigures::attach([$customer]);
 
         return new CustomerResource($customer);
     }

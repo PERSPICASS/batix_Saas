@@ -8,6 +8,7 @@ use App\Models\Invoice;
 use App\Models\Sale;
 use App\Models\Shop;
 use App\Support\CounterSales;
+use App\Support\Receivables;
 use Carbon\Carbon;
 use Carbon\CarbonInterface;
 use Illuminate\Support\Collection;
@@ -28,7 +29,7 @@ use Illuminate\Support\Facades\DB;
  *   voir Product::unitCost). Les lignes de vente ne gardent pas le coût du jour de la
  *   vente : c'est le coût actuel qui sert, la même base que la valeur du stock.
  * - Créances = ce que les clients doivent AUJOURD'HUI, quelle que soit la période : le reste
- *   dû des ventes à crédit, plus les factures envoyées non payées, avoirs déduits.
+ *   dû des ventes à crédit, plus les factures envoyées non payées, avoirs déduits (Receivables).
  * - Stock = Shop::stockStats(), la même définition que la fiche boutique.
  *
  * Chaque chiffre est une requête groupée par boutique : le coût ne dépend pas du nombre
@@ -139,7 +140,7 @@ class ShopsOverview
         }
 
         if ($withSnapshot) {
-            $receivables = $this->receivables($ids);
+            $receivables = Receivables::byShop($ids);
             // L'inverse des créances : ce que la boutique doit encore à ses clients en avoir.
             $customerCredit = DB::table('customer_credits')->whereIn('shop_id', $ids)
                 ->groupBy('shop_id')->selectRaw('shop_id, SUM(amount) AS balance')->pluck('balance', 'shop_id');
@@ -264,47 +265,4 @@ class ShopsOverview
      * facture, à défaut le coût actuel du produit (Product::unitCost).
      */
     private const INVOICE_COST = 'COALESCE(invoice_items.unit_cost, products.average_cost, products.purchase_price, 0)';
-
-    /**
-     * Ce que les clients doivent aujourd'hui.
-     *
-     * @param  array<int, int>  $ids
-     * @return array<int, float>
-     */
-    private function receivables(array $ids): array
-    {
-        $owed = [];
-
-        $sales = Sale::query()
-            ->whereIn('shop_id', $ids)
-            ->where('status', 'pending')
-            ->groupBy('shop_id')
-            ->selectRaw('shop_id, SUM(remaining_amount) AS owed')
-            ->get();
-
-        // Une facture envoyée n'est pas encore payée : elle est due, moins ses avoirs.
-        $invoices = Invoice::query()
-            ->whereIn('shop_id', $ids)
-            ->where('status', 'sent')
-            ->groupBy('shop_id')
-            ->selectRaw('shop_id, SUM(total) AS owed')
-            ->get();
-
-        $credited = DB::table('credit_notes')
-            ->join('invoices', 'invoices.id', '=', 'credit_notes.invoice_id')
-            ->whereNull('invoices.deleted_at')
-            ->whereIn('invoices.shop_id', $ids)
-            ->where('invoices.status', 'sent')
-            ->groupBy('invoices.shop_id')
-            ->selectRaw('invoices.shop_id, SUM(credit_notes.total) AS owed')
-            ->get();
-
-        foreach ([[$sales, 1], [$invoices, 1], [$credited, -1]] as [$rows, $sign]) {
-            foreach ($rows as $row) {
-                $owed[$row->shop_id] = ($owed[$row->shop_id] ?? 0) + $sign * (float) $row->owed;
-            }
-        }
-
-        return array_map(fn ($value) => round(max($value, 0), 2), $owed);
-    }
 }

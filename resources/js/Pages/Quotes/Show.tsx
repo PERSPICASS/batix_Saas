@@ -7,7 +7,11 @@ import { useRoute } from '@/utils/route';
 import Currency, { useShopSettings } from '@/Components/Currency';
 import WhatsAppShareButton from '@/Components/WhatsAppShareButton';
 
-export default function ShowQuote({ quote, shareUrl }: { quote: any; shareUrl: string }) {
+export default function ShowQuote({ quote, shareUrl, invoice }: {
+    quote: any;
+    shareUrl: string;
+    invoice: { id: number; invoice_number: string } | null;
+}) {
     const { t } = useLocale();
     const route = useRoute();
     const { currencySymbol } = useShopSettings();
@@ -44,6 +48,7 @@ export default function ShowQuote({ quote, shareUrl }: { quote: any; shareUrl: s
         expired: 'Expiré',
         rejected: 'Rejeté',
     };
+    const status = (quote.is_expired ? 'expired' : quote.status) as keyof typeof statusLabels;
 
     return (
         <AuthenticatedLayout header={<h1 className="text-xl font-semibold text-slate-900 dark:text-white">Devis {quote.quote_number}</h1>}>
@@ -58,8 +63,8 @@ export default function ShowQuote({ quote, shareUrl }: { quote: any; shareUrl: s
                                 <FileText className="size-5 text-amber-300" />
                                 <h2 className="text-lg font-semibold">{quote.quote_number}</h2>
                             </div>
-                            <span className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${statusColors[quote.status as keyof typeof statusColors]}`}>
-                                {statusLabels[quote.status as keyof typeof statusLabels]}
+                            <span className={`inline-flex rounded-full px-3 py-1 text-sm font-semibold ${statusColors[status]}`}>
+                                {statusLabels[status]}
                             </span>
                         </div>
 
@@ -211,7 +216,17 @@ export default function ShowQuote({ quote, shareUrl }: { quote: any; shareUrl: s
                                 </button>
                             )}
 
-                            {quote.status === 'accepted' && (
+                            {invoice && (
+                                <Link
+                                    href={route('invoices.show', { invoice: invoice.id })}
+                                    className="flex items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2.5 w-full font-semibold text-white transition-colors hover:bg-purple-700"
+                                >
+                                    <FileText className="size-4" />
+                                    Voir la facture {invoice.invoice_number}
+                                </Link>
+                            )}
+
+                            {quote.status === 'accepted' && !invoice && (
                                 <button
                                     onClick={handleConvert}
                                     className="flex items-center justify-center gap-2 rounded-lg bg-purple-600 px-4 py-2.5 w-full font-semibold text-white transition-colors hover:bg-purple-700"

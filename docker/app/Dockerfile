@@ -21,6 +21,7 @@ RUN apk upgrade --no-cache && \
     supervisor \
     nginx \
     nodejs \
+    icu-data-full \
     npm
 
 # Install PHP extensions
@@ -75,6 +76,9 @@ WORKDIR /var/www/html
 # build` dans l'étage base et recopié plus bas avec node_modules, dont le bundle dépend
 # encore à l'exécution pour react-dom/server). Sans ce binaire, le service ssr ne peut
 # pas démarrer et le site sert aux crawlers une page vide — voir docs/SSR_DEPLOYMENT.md.
+# icu-data-full : sans lui, le Node d'Alpine ne connaît que l'anglais. Le rendu serveur
+# sortait « 8/22/2026 » et « 3,418,150.00 » là où le navigateur calcule « 22/08/2026 »,
+# d'où des écarts d'hydratation React (#418/#423) sur toute page datée ou chiffrée.
 # The runtime image copies the built app from `base` but NOT its compiled PHP
 # extensions, so every extension the app uses at request time must be installed
 # here too. zip is required by maatwebsite/excel (PhpSpreadsheet → ZipArchive)
@@ -87,6 +91,7 @@ RUN apk upgrade --no-cache && \
     mysql-client \
     postgresql-client \
     nodejs \
+    icu-data-full \
     libzip \
     libpng \
     libjpeg-turbo \

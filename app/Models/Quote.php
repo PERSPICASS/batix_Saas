@@ -14,6 +14,8 @@ class Quote extends Model
 {
     use BelongsToShop;
 
+    protected $appends = ['is_expired'];
+
     protected $fillable = [
         'shop_id',
         'customer_id',
@@ -72,8 +74,26 @@ class Quote extends Model
 
     public function scopeExpired($query)
     {
-        return $query->where('status', 'sent')
-            ->where('expiry_date', '<', now());
+        return $query->whereIn('status', ['draft', 'sent'])
+            ->whereDate('expiry_date', '<', today()->toDateString());
+    }
+
+    /** Ni accepté ni refusé, date dépassée. Calculé à la lecture : rien n'écrit `expired`. */
+    public function getIsExpiredAttribute(): bool
+    {
+        return in_array($this->status, ['draft', 'sent'], true)
+            && $this->expiry_date !== null && $this->expiry_date->lt(today());
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    /** La facture issue de ce devis. Une facture annulée ne compte pas : on peut reconvertir. */
+    public function activeInvoice(): ?Invoice
+    {
+        return $this->invoices()->where('status', '!=', 'cancelled')->latest('id')->first();
     }
 
     /**
@@ -95,16 +115,28 @@ class Quote extends Model
         ]);
     }
 
-    public function convertToInvoice()
+    /**
+     * Une facture par devis : une seconde conversion (double-clic, retour sur la page) rend
+     * la facture existante, `wasRecentlyCreated` à false. Le verrou sur le devis empêche deux
+     * requêtes simultanées de ne rien trouver toutes les deux.
+     */
+    public function convertToInvoice(): Invoice
     {
         return ConcurrencySafe::retryOnDuplicate(function () {
             return DB::transaction(function () {
+                static::whereKey($this->id)->lockForUpdate()->firstOrFail();
+
+                if ($existing = $this->activeInvoice()) {
+                    return $existing;
+                }
+
                 $invoice = Invoice::create([
+                    'quote_id' => $this->id,
                     'shop_id' => $this->shop_id,
                     'customer_id' => $this->customer_id,
                     'user_id' => auth()->id(),
                     'invoice_date' => now()->toDateString(),
-                    'due_date' => now()->addDays(30)->toDateString(),
+                    'due_date' => now()->addDays(Invoice::DEFAULT_DUE_DAYS)->toDateString(),
                     'status' => 'draft',
                     'subtotal' => $this->subtotal,
                     'tax_amount' => $this->tax_amount,

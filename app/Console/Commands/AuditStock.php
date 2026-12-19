@@ -202,7 +202,7 @@ class AuditStock extends Command
                 'user_id' => null,
                 'type' => 'adjustment',
                 'quantity' => $row['drift'],
-                'notes' => 'Reprise : mise en cohérence du registre avec le compteur (stock:audit --baseline)',
+                'notes' => StockMovement::BASELINE_NOTE . ' (stock:audit --baseline)',
                 'movement_date' => now()->toDateString(),
             ]);
         }

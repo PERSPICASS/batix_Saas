@@ -35,7 +35,10 @@ class StockMovement extends Model
         'out' => ['breakage', 'loss', 'theft', 'internal_use', 'expired', 'other'],
     ];
 
-    protected $appends = ['is_manual'];
+    /** Début des notes écrites par `stock:audit --baseline`, qui n'a pas d'auteur. */
+    public const BASELINE_NOTE = 'Reprise : mise en cohérence du registre avec le compteur';
+
+    protected $appends = ['is_manual', 'is_system'];
 
     protected $casts = [
         'movement_date' => 'date',
@@ -55,6 +58,12 @@ class StockMovement extends Model
         return in_array($this->type, ['in', 'out'], true)
             && $this->reference_type === null
             && $this->depot_id === null;
+    }
+
+    /** Écrit par une commande, pas par quelqu'un : à ne pas confondre avec un auteur supprimé. */
+    public function getIsSystemAttribute(): bool
+    {
+        return $this->user_id === null && str_starts_with((string) $this->notes, self::BASELINE_NOTE);
     }
 
     public function shop(): BelongsTo

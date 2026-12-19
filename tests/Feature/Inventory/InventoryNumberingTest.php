@@ -73,10 +73,10 @@ class InventoryNumberingTest extends TestCase
 
         $month = now()->format('Ym');
 
-        $this->assertSame("INV-{$month}0001", $a->inventory_number);
-        $this->assertSame("INV-{$month}0002", $b->inventory_number);
+        $this->assertSame("IVT-{$month}0001", $a->inventory_number);
+        $this->assertSame("IVT-{$month}0002", $b->inventory_number);
         // Auparavant : 0003, parce que le compteur ignorait la boutique.
-        $this->assertSame("INV-{$month}0001", $c->inventory_number);
+        $this->assertSame("IVT-{$month}0001", $c->inventory_number);
     }
 
     public function test_two_shops_may_share_the_same_number(): void
@@ -88,7 +88,7 @@ class InventoryNumberingTest extends TestCase
 
         // La contrainte est désormais (shop_id, inventory_number) : le même numéro dans deux
         // boutiques n'est pas un conflit. Sous l'ancienne unicité globale, ceci échouait.
-        $this->assertSame(2, Inventory::where('inventory_number', 'INV-' . now()->format('Ym') . '0001')->count());
+        $this->assertSame(2, Inventory::where('inventory_number', 'IVT-' . now()->format('Ym') . '0001')->count());
     }
 
     /**

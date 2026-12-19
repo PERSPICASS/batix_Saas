@@ -23,8 +23,14 @@ class Invoice extends Model
     /** Posé à l'enregistrement qui fait quitter le brouillon, lu juste après. */
     private bool $leavingDraft = false;
 
+    /** Délai de paiement quand aucune échéance n'est saisie. */
+    public const DEFAULT_DUE_DAYS = 30;
+
+    protected $appends = ['is_overdue'];
+
     protected $fillable = [
         'shop_id',
+        'quote_id',
         'customer_id',
         'user_id',
         'invoice_number',
@@ -74,10 +80,17 @@ class Invoice extends Model
         // (web, API, envoi par mail). Les factures déjà émises avant l'activation de la
         // FNE ne partent pas quand on les marque payées : elles ne quittent pas le brouillon.
         static::saving(function ($invoice) {
-            $invoice->leavingDraft = $invoice->isDirty('status')
+            $issuing = $invoice->isDirty('status')
                 && in_array($invoice->status, ['sent', 'paid'], true)
-                && in_array($invoice->getOriginal('status'), [null, 'draft'], true)
-                && $invoice->fne_status === null;
+                && in_array($invoice->getOriginal('status'), [null, 'draft'], true);
+
+            // Une facture émise a toujours une échéance : sans elle, elle ne passait
+            // jamais « En retard » et personne ne la relançait.
+            if ($issuing && $invoice->due_date === null && $invoice->invoice_date !== null) {
+                $invoice->due_date = $invoice->invoice_date->copy()->addDays(self::DEFAULT_DUE_DAYS);
+            }
+
+            $invoice->leavingDraft = $issuing && $invoice->fne_status === null;
         });
 
         static::saved(function ($invoice) {
@@ -87,22 +100,6 @@ class Invoice extends Model
                 if ($invoice->shop?->fneActive()) {
                     $invoice->queueFneCertification();
                 }
-            }
-        });
-
-        static::saved(function ($invoice) {
-            if ($invoice->status !== 'paid') {
-                return;
-            }
-
-            // `wasChanged()` ne dit jamais rien à l'insertion : syncChanges() n'est appelé
-            // que par performUpdate(). Une facture créée directement en `paid` — ce que
-            // store() autorise — ne mettait donc jamais à jour le total du client.
-            // Le total est également surveillé, parce que les observers de lignes
-            // recalculent la facture APRÈS sa création : sans cela, le total du client
-            // resterait figé sur le montant envoyé par le formulaire.
-            if ($invoice->wasRecentlyCreated || $invoice->wasChanged('status') || $invoice->wasChanged('total')) {
-                $invoice->customer->updateTotalPurchases();
             }
         });
     }
@@ -120,8 +117,41 @@ class Invoice extends Model
         return DocumentNumber::next(
             static::withTrashed()->where('shop_id', $shopId),
             'invoice_number',
-            'INV-' . date('Ym'),
+            static::numberPrefix($shopId) . date('Ym'),
         );
+    }
+
+    /** Le préfixe choisi dans les Paramètres (« FAC », « FAC- »…), « INV- » à défaut. */
+    public static function numberPrefix($shopId): string
+    {
+        $prefix = trim(preg_replace('/[^A-Za-z0-9-]/', '', (string) Shop::whereKey($shopId)->value('invoice_prefix')), '-');
+
+        return ($prefix !== '' ? $prefix : 'INV') . '-';
+    }
+
+    /**
+     * Émise, non payée, échéance dépassée. Calculé à la lecture : rien n'écrit le statut
+     * `overdue`, qui restait donc toujours à zéro. Une facture émise avant que l'échéance
+     * devienne obligatoire est jugée sur le délai par défaut, sans retoucher le document.
+     */
+    public function scopeOverdue($query)
+    {
+        return $query->where('invoices.status', 'sent')->where(fn ($q) => $q
+            ->whereDate('invoices.due_date', '<', today()->toDateString())
+            ->orWhere(fn ($q) => $q->whereNull('invoices.due_date')
+                ->whereDate('invoices.invoice_date', '<', today()->subDays(self::DEFAULT_DUE_DAYS)->toDateString())));
+    }
+
+    public function getIsOverdueAttribute(): bool
+    {
+        $due = $this->due_date ?? $this->invoice_date?->copy()->addDays(self::DEFAULT_DUE_DAYS);
+
+        return $this->status === 'sent' && $due !== null && $due->lt(today());
+    }
+
+    public function quote(): BelongsTo
+    {
+        return $this->belongsTo(Quote::class);
     }
 
     public function shop(): BelongsTo

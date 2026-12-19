@@ -57,6 +57,13 @@ interface Props {
     products: Product[];
 }
 
+/** Échéance par défaut : la même que pose le serveur à l'émission (Invoice::DEFAULT_DUE_DAYS). */
+function addDays(ymd: string, days: number): string {
+    const date = new Date(`${ymd}T00:00:00Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().split('T')[0];
+}
+
 export default function InvoicesCreate({ customers, shops, products }: Props) {
     const { t } = useLocale();
     const route = useRoute();
@@ -82,11 +89,13 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
         },
     ]);
 
+    const today = new Date().toISOString().split('T')[0];
+
     const { data, setData, post, processing, errors } = useForm({
         shop_id: activeShop?.id || shops[0]?.id || 0,
         customer_id: 0,
-        invoice_date: new Date().toISOString().split('T')[0],
-        due_date: '',
+        invoice_date: today,
+        due_date: addDays(today, 30),
         status: 'draft',
         payment_method: '',
         discount_amount: 0,
@@ -404,8 +413,6 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
                                 >
                                     <option value="draft">Brouillon</option>
                                     <option value="sent">Envoyée</option>
-                                    <option value="paid">Payée</option>
-                                    <option value="cancelled">Annulée</option>
                                 </select>
                                 <InputError message={errors.status} />
                             </div>

@@ -54,8 +54,10 @@ class QuoteController extends Controller
             });
         }
 
-        // Status filter
-        if ($request->filled('status')) {
+        // Status filter — « expiré » est un état calculé, aucun devis n'a ce statut en base.
+        if ($request->input('status') === 'expired') {
+            $query->expired();
+        } elseif ($request->filled('status')) {
             $query->where('status', $request->input('status'));
         }
 
@@ -63,6 +65,14 @@ class QuoteController extends Controller
 
         return Inertia::render('Quotes/Index', [
             'quotes' => $quotes,
+            // Sur toute la boutique : compter les lignes reçues s'arrêtait à la page affichée.
+            'stats' => [
+                'total' => Quote::where('shop_id', $shop->id)->count(),
+                'pending' => Quote::where('shop_id', $shop->id)->whereIn('status', ['draft', 'sent'])->count()
+                    - ($expired = Quote::where('shop_id', $shop->id)->expired()->count()),
+                'accepted' => Quote::where('shop_id', $shop->id)->where('status', 'accepted')->count(),
+                'expired' => $expired,
+            ],
             'filters' => $request->only(['search', 'status']),
         ]);
     }
@@ -130,6 +140,7 @@ class QuoteController extends Controller
         return Inertia::render('Quotes/Show', [
             'quote' => $quote->load('customer', 'items.product'),
             'shareUrl' => \App\Services\DocumentLink::forQuote($quote),
+            'invoice' => $quote->activeInvoice()?->only(['id', 'invoice_number']),
         ]);
     }
 
@@ -269,7 +280,10 @@ class QuoteController extends Controller
         $quote->load('items.product');
         $invoice = $quote->convertToInvoice();
 
-        return redirect()->route('invoices.show', ['code_user' => $code_user, 'invoice' => $invoice])->with('success', 'Facture créée depuis le devis');
+        return redirect()->route('invoices.show', ['code_user' => $code_user, 'invoice' => $invoice])
+            ->with(...($invoice->wasRecentlyCreated
+                ? ['success', 'Facture créée depuis le devis']
+                : ['info', 'Ce devis a déjà été converti : voici sa facture.']));
     }
 
     public function destroy(string $code_user, Quote $quote): RedirectResponse
