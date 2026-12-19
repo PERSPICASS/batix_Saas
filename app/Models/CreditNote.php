@@ -21,6 +21,11 @@ class CreditNote extends Model
 {
     use BelongsToShop, CertifiedByFne, HasFactory;
 
+    /** Facture déjà payée : l'argent va au crédit du client, ou lui est remboursé. */
+    public const SETTLEMENTS = ['customer_credit', 'refund'];
+
+    public const REFUND_METHODS = ['cash', 'card', 'transfer', 'check', 'mobile'];
+
     protected $fillable = [
         'shop_id',
         'invoice_id',
@@ -31,6 +36,8 @@ class CreditNote extends Model
         'reason',
         'notes',
         'restocked',
+        'settlement',
+        'refund_method',
         'subtotal',
         'tax_amount',
         'total',

@@ -26,6 +26,7 @@ export interface SessionSummary {
     cash_out: number;
     cash_refunds: number;
     expected_now: number;
+    closing_approval_above: number;
     sales_count: number;
     mobile_money?: MomoCheckData;
     counted_breakdown?: Record<string, number> | null;
@@ -278,7 +279,7 @@ export function MomoCheck({ data, dark = true, detailed = false }: { data?: Momo
     );
 }
 
-export function CloseRegisterModal({ show, onClose, session }: { show: boolean; onClose: () => void; session: SessionSummary }) {
+export function CloseRegisterModal({ show, onClose, session, needsApproval = false }: { show: boolean; onClose: () => void; session: SessionSummary; needsApproval?: boolean }) {
     const { t } = useLocale();
     const route = useRoute();
     const { formatCurrency, currency } = useShopSettings();
@@ -290,18 +291,26 @@ export function CloseRegisterModal({ show, onClose, session }: { show: boolean; 
     const counted = byDenomination ? breakdownTotal(counts) : parseFloat(data.counted_cash);
     const hasCount = byDenomination ? Object.values(counts).some((c) => c !== '') : data.counted_cash !== '';
     const diff = hasCount && Number.isFinite(counted) ? Math.round((counted - session.expected_now) * 100) / 100 : null;
+    const bigDifference = diff !== null && Math.abs(diff) > session.closing_approval_above;
+    const approval = useManagerApproval(needsApproval, session.shop_id);
 
-    const submit = (e: FormEvent) => {
+    const submit = async (e: FormEvent) => {
         e.preventDefault();
+        // Un écart important : le gérant le valide (code PIN) avant l'envoi.
+        const token = bigDifference ? await approval.request('close_difference', `${diff > 0 ? '+' : ''}${formatCurrency(diff)}`) : null;
+        if (token === undefined) return;
         // Le billetage fait foi : le serveur en recalcule le total.
         transform((form) => byDenomination
-            ? { closing_notes: form.closing_notes, counted_cash: counted, counted_breakdown: cleanBreakdown(counts) }
-            : form);
+            ? { closing_notes: form.closing_notes, counted_cash: counted, counted_breakdown: cleanBreakdown(counts), approval_token: token }
+            : { ...form, approval_token: token });
         post(route('cash-registers.sessions.close', { session: session.id }));
     };
 
+    const close = () => { approval.cancel(); onClose(); };
+
     return (
-        <Panel show={show} onClose={onClose} title={t.cashRegister.closeTitle} wide>
+        <Panel show={show} onClose={close} title={t.cashRegister.closeTitle} wide>
+            {approval.prompt ?? (
             <form onSubmit={submit} className="grid gap-6 md:grid-cols-2">
                 <div className="space-y-4">
                     <CashBreakdown session={session} />
@@ -366,9 +375,14 @@ export function CloseRegisterModal({ show, onClose, session }: { show: boolean; 
                         <textarea rows={2} required={Boolean(diff)} maxLength={500} value={data.closing_notes} onChange={(e) => setData('closing_notes', e.target.value)} className={input} />
                         {errors.closing_notes && <span className="block text-rose-300">{errors.closing_notes}</span>}
                     </label>
+                    {needsApproval && bigDifference && (
+                        <p className="text-sm text-amber-300">{t.cashRegister.differenceNeedsManager(formatCurrency(session.closing_approval_above))}</p>
+                    )}
+                    {(errors as Record<string, string>).approval && <p className="text-sm text-rose-300">{(errors as Record<string, string>).approval}</p>}
                     <button type="submit" disabled={processing || !hasCount} className={primary}>{t.cashRegister.confirmClose}</button>
                 </div>
             </form>
+            )}
         </Panel>
     );
 }

@@ -1174,7 +1174,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
                     <SessionSalesModal show={panel === 'sales'} onClose={() => setPanel(null)} sales={sessionSales} session={session} />
                     <CashOutModal show={panel === 'cashOut'} onClose={() => setPanel(null)} session={session} needsApproval={needsApproval} />
                     <CustomerDisplayModal show={panel === 'display'} onClose={() => setPanel(null)} sessionId={session.id} code={displayCode} onCode={setDisplayCode} />
-                    <CloseRegisterModal show={panel === 'close'} onClose={() => setPanel(null)} session={session} />
+                    <CloseRegisterModal show={panel === 'close'} onClose={() => setPanel(null)} session={session} needsApproval={needsApproval} />
                 </>
             )}
         </AuthenticatedLayout>

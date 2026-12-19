@@ -71,6 +71,9 @@ return [
     'shipping' => 'Frais de port',
     'credit_note_for' => 'Sur facture',
     'reason' => 'Motif',
+    'settlement' => 'Règlement',
+    'settlement_customer_credit' => 'Porté au crédit du client',
+    'settlement_refund' => 'Remboursé au client',
 
     // FNE — Facture Normalisée Électronique (Côte d'Ivoire)
     'ncc' => 'NCC',

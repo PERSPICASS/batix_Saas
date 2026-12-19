@@ -246,7 +246,7 @@ class SaleController extends Controller
                     'open_by' => $r->openSession?->opened_by_name,
                 ]),
             'session' => ($session = RegisterSession::openFor(Auth::user()))
-                ? app(CashRegisterController::class)->summary($session->load('register:id,name'))
+                ? app(CashRegisterController::class)->summary($session->load(['register:id,name', 'shop:id,currency']))
                 : null,
             'heldSales' => HeldSale::where('shop_id', $activeShopId)->latest()
                 ->get(['id', 'label', 'total', 'customer_id', 'cart', 'user_id', 'created_at']),

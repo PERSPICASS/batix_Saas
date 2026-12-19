@@ -13,6 +13,7 @@ interface ReportSession extends SessionSummary {
     expected_cash: number | null;
     counted_cash: number | null;
     closing_notes: string | null;
+    closing_approved_by_name: string | null;
 }
 
 interface Movement {
@@ -110,6 +111,11 @@ export default function CashRegistersShow({ session, sales, movements }: Props) 
                             {session.closing_notes && (
                                 <p className="mt-3 rounded-lg bg-gray-50 p-3 text-sm text-slate-600 dark:bg-white/5 dark:text-slate-300">
                                     <span className="font-medium">{t.cashRegister.notes} :</span> {session.closing_notes}
+                                </p>
+                            )}
+                            {session.closing_approved_by_name && (
+                                <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">
+                                    <span className="font-medium">{t.cashRegister.differenceApprovedBy} :</span> {session.closing_approved_by_name}
                                 </p>
                             )}
                         </div>

@@ -17,7 +17,7 @@ export const customers = {
             title: 'Avoir client',
             balance: 'Solde disponible',
             empty: "Aucun mouvement d'avoir.",
-            hint: "S'alimente quand un échange laisse un reste gardé en avoir, ou quand un retour est remboursé en avoir. Se dépense à la caisse.",
+            hint: "S'alimente quand un échange laisse un reste gardé en avoir, quand un retour est remboursé en avoir, ou quand un avoir sur une facture payée lui est crédité. Se dépense à la caisse.",
         },
         actions: {
             new: 'Nouveau client',
@@ -63,7 +63,7 @@ export const customers = {
             title: 'Customer credit',
             balance: 'Available balance',
             empty: 'No credit movement.',
-            hint: 'Grows when an exchange leaves a remainder kept as credit, or when a return is refunded as credit. Spent at the checkout.',
+            hint: 'Grows when an exchange leaves a remainder kept as credit, when a return is refunded as credit, or when a credit note on a paid invoice is added to it. Spent at the checkout.',
         },
         actions: {
             new: 'New customer',

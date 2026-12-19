@@ -19,7 +19,7 @@ use Illuminate\Validation\ValidationException;
  */
 class ManagerApproval
 {
-    public const ACTIONS = ['discount', 'return', 'cash_out', 'remove_line'];
+    public const ACTIONS = ['discount', 'return', 'cash_out', 'remove_line', 'close_difference'];
 
     private const TTL_SECONDS = 300;
 

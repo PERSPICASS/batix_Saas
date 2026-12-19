@@ -318,6 +318,62 @@ class CheckoutStage5Test extends TestCase
         $this->assertSame($manager->id, CashMovement::sole()->approved_by);
     }
 
+    public function test_a_closing_difference_over_5000_needs_the_manager(): void
+    {
+        $manager = $this->manager();
+        $cashier = $this->cashier();
+        $this->sell(20000, [], $cashier, 2);
+        $session = RegisterSession::openFor($cashier);
+        $expected = $session->expectedCash();
+        $close = fn (float $counted, ?string $token = null, ?User $as = null) => $this->actingAs($as ?? $cashier)
+            ->post($this->url("caisse/sessions/{$session->id}/cloture", $as ?? $cashier), [
+                'counted_cash' => $counted, 'closing_notes' => 'Écart constaté', 'approval_token' => $token,
+            ]);
+
+        // Manque ou surplus, c'est la même règle.
+        $close($expected - 5001)->assertSessionHasErrors('approval');
+        $close($expected + 5001)->assertSessionHasErrors('approval');
+        // Un jeton donné pour autre chose ne vaut rien ici.
+        $close($expected - 5001, $this->approve($cashier, 'cash_out'))->assertSessionHasErrors('approval');
+        $this->assertTrue($session->fresh()->isOpen());
+
+        $close($expected - 5001, $this->approve($cashier, 'close_difference'))->assertSessionHasNoErrors();
+        $this->assertFalse($session->fresh()->isOpen());
+        $this->assertSame($manager->name, $session->fresh()->closing_approved_by_name);
+
+        $this->actingAs($cashier)->get($this->url("caisse/sessions/{$session->id}", $cashier))
+            ->assertInertia(fn ($page) => $page
+                ->where('session.closing_approved_by_name', $manager->name)
+                ->where('session.closing_approval_above', 5000));
+    }
+
+    public function test_a_difference_of_exactly_5000_closes_without_the_manager(): void
+    {
+        $cashier = $this->cashier();
+        $this->sell(20000, [], $cashier, 2);
+        $session = RegisterSession::openFor($cashier);
+
+        $this->actingAs($cashier)->post($this->url("caisse/sessions/{$session->id}/cloture", $cashier), [
+            'counted_cash' => $session->expectedCash() - 5000, 'closing_notes' => 'Monnaie mal rendue',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertFalse($session->fresh()->isOpen());
+        $this->assertNull($session->fresh()->closing_approved_by_name);
+    }
+
+    public function test_a_manager_closes_alone_whatever_the_difference(): void
+    {
+        $manager = $this->manager();
+        $this->sell(20000, [], $manager, 2);
+        $session = RegisterSession::openFor($manager);
+
+        $this->actingAs($manager)->post($this->url("caisse/sessions/{$session->id}/cloture", $manager), [
+            'counted_cash' => 0, 'closing_notes' => 'Tiroir vidé',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertFalse($session->fresh()->isOpen());
+    }
+
     public function test_a_cashier_refund_needs_the_manager_but_not_the_owner(): void
     {
         $manager = $this->manager();
