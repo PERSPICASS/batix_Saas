@@ -145,10 +145,12 @@ class ShopsOverview
             $customerCredit = DB::table('customer_credits')->whereIn('shop_id', $ids)
                 ->groupBy('shop_id')->selectRaw('shop_id, SUM(amount) AS balance')->pluck('balance', 'shop_id');
 
+            $stock = Shop::stockStatsFor($ids);
+
             foreach ($shops as $shop) {
                 $figures[$shop->id]['receivables'] = $receivables[$shop->id] ?? 0.0;
                 $figures[$shop->id]['customer_credit'] = round((float) ($customerCredit[$shop->id] ?? 0), 2);
-                $figures[$shop->id] += array_intersect_key($shop->stockStats(), array_flip(['stock_value', 'low_stock']));
+                $figures[$shop->id] += array_intersect_key($stock[$shop->id], array_flip(['stock_value', 'low_stock']));
             }
         }
 

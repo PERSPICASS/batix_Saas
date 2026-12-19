@@ -89,4 +89,18 @@ describe('OfflineBanner', () => {
 
         if (original) Object.defineProperty(window, 'navigator', original);
     });
+
+    it('renders nothing when navigator exists without onLine, as in Node 21+', () => {
+        // The production SSR image runs Node 26: an undefined onLine was read as "offline",
+        // so the server sent the banner on every page and React failed to hydrate (#418).
+        const original = Object.getOwnPropertyDescriptor(window, 'navigator');
+        Object.defineProperty(window, 'navigator', { configurable: true, value: {} });
+
+        render(<OfflineBanner />);
+        expect(screen.queryByRole('status')).toBeNull();
+
+        if (original) Object.defineProperty(window, 'navigator', original);
+        // @ts-expect-error — the getter lives on the prototype when there was no own property
+        else delete window.navigator;
+    });
 });

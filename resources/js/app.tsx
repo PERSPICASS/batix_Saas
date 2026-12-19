@@ -5,7 +5,7 @@ import { createInertiaApp } from '@inertiajs/react';
 import { router } from '@inertiajs/react';
 import { LocaleProvider } from '@/contexts/LocaleContext';
 import { resolvePageComponent } from 'laravel-vite-plugin/inertia-helpers';
-import { hydrateRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 
 const appName = import.meta.env.VITE_APP_NAME || 'Laravel';
 
@@ -73,11 +73,19 @@ createInertiaApp({
             import.meta.glob('./Pages/**/*.tsx'),
         ),
     setup({ el, App, props }) {
-        hydrateRoot(el, (
+        const app = (
             <LocaleProvider>
                 <App {...props} />
             </LocaleProvider>
-        ));
+        );
+
+        // Serveur de rendu arrêté ou en erreur : la page arrive vide, et l'hydrater ferait
+        // échouer React (#418) avant qu'il ne recommence tout.
+        if (el.hasChildNodes()) {
+            hydrateRoot(el, app);
+        } else {
+            createRoot(el).render(app);
+        }
     },
     progress: {
         color: '#FBBF24',
