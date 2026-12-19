@@ -91,6 +91,8 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           port: 22
           debug: true
+          # 10 min par défaut : trop juste quand l'image se reconstruit sans cache.
+          command_timeout: 20m
           script: |
             set -e
 
@@ -169,8 +171,13 @@ jobs:
             $C ps ssr
 
             echo "=== 8. Docker cleanup ==="
-            docker system prune -af
-            docker builder prune -af
+            # `docker system prune -af` touchait tout le serveur, qui héberge d'autres projets,
+            # et vidait le cache de build : chaque déploiement repartait de zéro (7 min) puis
+            # dépassait le délai SSH ici, en rouge alors que la version était en ligne.
+            # On ne retire que nos anciennes images, et le cache inutilisé depuis 7 jours.
+            # Un nettoyage lent ou raté ne doit pas faire échouer un déploiement réussi.
+            timeout 60 docker image prune -f --filter label=com.docker.compose.project=batix_prod || true
+            timeout 60 docker builder prune -f --filter until=168h || true
 
             echo "=== Deploy SUCCESS ==="
 
