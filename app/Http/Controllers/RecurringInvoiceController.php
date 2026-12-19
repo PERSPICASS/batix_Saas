@@ -78,7 +78,7 @@ class RecurringInvoiceController extends Controller
             ->get(['id', 'name', 'email']);
 
         $products = Product::where('shop_id', $shop->id)
-            ->get(['id', 'name', 'selling_price', 'tax_rate']);
+            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'tax_rate']);
 
         return Inertia::render('RecurringInvoices/Create', [
             'customers' => $customers,
@@ -184,7 +184,7 @@ class RecurringInvoiceController extends Controller
             ->get(['id', 'name']);
 
         $products = Product::where('shop_id', $recurringInvoice->shop_id)
-            ->get(['id', 'name', 'selling_price', 'tax_rate']);
+            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'tax_rate']);
 
         return Inertia::render('RecurringInvoices/Edit', [
             'recurringInvoice' => $recurringData,

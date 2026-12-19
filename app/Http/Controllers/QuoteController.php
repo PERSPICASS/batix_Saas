@@ -85,7 +85,7 @@ class QuoteController extends Controller
             ->get(['id', 'name', 'email']);
 
         $products = Inertia::defer(fn () => Product::where('shop_id', $shop->id)
-            ->get(['id', 'name', 'selling_price', 'tax_rate']));
+            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'tax_rate']));
 
         return Inertia::render('Quotes/Create', [
             'customers' => $customers,
@@ -154,7 +154,7 @@ class QuoteController extends Controller
             ->get(['id', 'name']);
 
         $products = Inertia::defer(fn () => Product::where('shop_id', $quote->shop_id)
-            ->get(['id', 'name', 'selling_price', 'tax_rate']));
+            ->get(['id', 'name', 'sku', 'barcode', 'selling_price', 'tax_rate']));
 
         $quote->load('customer', 'items.product');
 

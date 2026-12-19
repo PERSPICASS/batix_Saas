@@ -102,7 +102,7 @@ class ShopStockStatsTest extends TestCase
         Customer::factory()->create(['shop_id' => $this->shop->id, 'address' => 'Adresse privée']);
 
         $forms = [
-            'factures/create' => ['shop_id', 'name', 'selling_price', 'tax_rate', 'has_variations'],
+            'factures/create' => ['shop_id', 'name', 'sku', 'barcode', 'selling_price', 'tax_rate', 'has_variations'],
             'precommandes/create' => ['name', 'sku', 'selling_price', 'has_variations'],
             'purchases/create' => ['name', 'sku', 'purchase_price', 'category'],
         ];

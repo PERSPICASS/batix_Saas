@@ -1,5 +1,6 @@
 import { shopLabel } from '@/utils/shop';
 import { useCatalog } from '@/hooks/useCatalog';
+import ProductChoiceLabel from '@/Components/ProductChoiceLabel';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import AddLineButton from '@/Components/AddLineButton';
 import { Head, useForm } from '@inertiajs/react';
@@ -446,7 +447,7 @@ export default function Create({ shops, customers, products: deferredProducts }:
                                                         onClick={() => selectProduct(variation as any, product)}
                                                         className="flex w-full items-center justify-between rounded-md px-3 py-1.5 text-left text-sm text-slate-700 transition hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-white/10"
                                                     >
-                                                        <span>{variation.name}</span>
+                                                        <ProductChoiceLabel name={variation.name} sku={variation.sku} />
                                                         <span className="text-xs text-amber-300">{variation.selling_price}</span>
                                                     </button>
                                                 ))}
@@ -462,7 +463,7 @@ export default function Create({ shops, customers, products: deferredProducts }:
                                                     : 'text-slate-700 hover:bg-gray-100 dark:text-slate-200 dark:hover:bg-white/10'
                                             }`}
                                         >
-                                            <span>{product.name}</span>
+                                            <ProductChoiceLabel name={product.name} sku={product.sku} />
                                             <span className="text-xs text-amber-300">{product.selling_price}</span>
                                         </button>
                                     )}

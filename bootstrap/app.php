@@ -17,6 +17,7 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->encryptCookies(except: ['locale']);
 
         $middleware->web(append: [
+            \App\Http\Middleware\DropInvalidFilters::class,
             \App\Http\Middleware\SetGuestLocale::class,
             \App\Http\Middleware\HandleInertiaRequests::class,
             \Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets::class,

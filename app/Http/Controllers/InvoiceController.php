@@ -96,7 +96,7 @@ class InvoiceController extends Controller
      */
     private function formChoices(array $shopIds, int $shopId): array
     {
-        $columns = ['id', 'parent_id', 'shop_id', 'name', 'selling_price', 'tax_rate', 'has_variations'];
+        $columns = ['id', 'parent_id', 'shop_id', 'name', 'sku', 'barcode', 'selling_price', 'tax_rate', 'has_variations'];
 
         return [
             Customer::whereIn('shop_id', $shopIds)->get(['id', 'shop_id', 'name']),
