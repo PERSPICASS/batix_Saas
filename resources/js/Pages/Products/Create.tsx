@@ -1,3 +1,4 @@
+import { profitMargin } from '@/utils/margin';
 import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
@@ -99,15 +100,7 @@ export default function ProductsCreate({ shops, categories, subcategories }: Pro
     }, [data.category_id, subcategories]);
 
     // Calcul de la marge bénéficiaire
-    const profitMargin = useMemo(() => {
-        const purchase = parseFloat(data.purchase_price) || 0;
-        const selling = parseFloat(data.selling_price) || 0;
-        // Sans les deux prix, il n'y a pas de marge à juger (« 100 % — Bonne marge » à vide).
-        if (purchase <= 0 || selling <= 0) return null;
-        const amount = selling - purchase;
-        const percentage = ((amount / purchase) * 100);
-        return { amount, percentage };
-    }, [data.purchase_price, data.selling_price]);
+    const margin = profitMargin(data.purchase_price, data.selling_price);
 
     // Preview de l'image
     const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -295,30 +288,30 @@ export default function ProductsCreate({ shops, categories, subcategories }: Pro
                     </label>
 
                     {/* Indicateur de marge bénéficiaire */}
-                    {profitMargin && <div className="space-y-1 text-sm text-slate-700 dark:text-slate-200 md:col-span-2">
+                    {margin && <div className="space-y-1 text-sm text-slate-700 dark:text-slate-200 md:col-span-2">
                         <span>{t.products.form.profitMargin}</span>
                         <div className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${
-                            profitMargin.percentage >= 20 
+                            margin.percentage >= 20 
                                 ? 'border-green-500/30 bg-green-500/10' 
-                                : profitMargin.percentage >= 10 
+                                : margin.percentage >= 10 
                                     ? 'border-amber-500/30 bg-amber-500/10'
                                     : 'border-red-500/30 bg-red-500/10'
                         }`}>
-                            {profitMargin.percentage >= 20 ? (
+                            {margin.percentage >= 20 ? (
                                 <TrendingUp className="size-5 text-green-400" />
                             ) : (
-                                <AlertTriangle className={`size-5 ${profitMargin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'}`} />
+                                <AlertTriangle className={`size-5 ${margin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'}`} />
                             )}
                             <div className="flex-1">
                                 <p className={`font-medium ${
-                                    profitMargin.percentage >= 20 ? 'text-green-400' : profitMargin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'
+                                    margin.percentage >= 20 ? 'text-green-400' : margin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'
                                 }`}>
-                                    {formatCurrency(profitMargin.amount)} ({profitMargin.percentage.toFixed(1)}%)
+                                    {formatCurrency(margin.amount)} ({margin.percentage.toFixed(1)}%)
                                 </p>
                                 <p className="text-xs text-slate-500 dark:text-slate-400">
-                                    {profitMargin.percentage >= 20
+                                    {margin.percentage >= 20
                                         ? t.products.form.goodMargin
-                                        : profitMargin.percentage >= 10
+                                        : margin.percentage >= 10
                                             ? t.products.form.averageMargin
                                             : t.products.form.lowMargin}
                                 </p>

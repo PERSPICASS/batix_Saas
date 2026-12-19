@@ -160,6 +160,9 @@ jobs:
             echo "=== 6. Cache Laravel + rechargement opcache ==="
             $C exec -T app php artisan optimize:clear
             $C exec -T app php artisan optimize
+            # Une page d'erreur détaillée montre les requêtes SQL et les chemins du serveur.
+            $C exec -T app php -r '$c = require "bootstrap/cache/config.php"; exit($c["app"]["debug"] ? 1 : 0);' \
+              || { echo "::error::APP_DEBUG est actif en production."; exit 1; }
             $C restart app
             # nginx résout `app:9000` une seule fois au démarrage et garde l'IP en
             # cache : le relancer après app évite un 502 si l'IP a changé.

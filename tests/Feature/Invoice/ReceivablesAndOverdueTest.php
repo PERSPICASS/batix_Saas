@@ -177,6 +177,14 @@ class ReceivablesAndOverdueTest extends TestCase
         ]);
         $url = "/{$this->owner->code_user}/devis/{$quote->id}/convertir-facture";
 
+        // Sans article, rien à facturer : on obtenait une facture vide au total inventé.
+        $this->actingAs($this->owner)->post($url)->assertSessionHas('error');
+        $this->assertSame(0, Invoice::count());
+
+        $quote->items()->create([
+            'product_id' => \App\Models\Product::factory()->create(['shop_id' => $this->shop->id])->id,
+            'quantity' => 1, 'unit_price' => 1000, 'line_total' => 1000, 'tax_rate' => 0,
+        ]);
         $this->actingAs($this->owner)->post($url)->assertSessionHas('success');
         $first = Invoice::sole();
         $this->actingAs($this->owner)->post($url)->assertRedirect(route('invoices.show', ['code_user' => $this->owner->code_user, 'invoice' => $first->id]))->assertSessionHas('info');
@@ -215,5 +223,62 @@ class ReceivablesAndOverdueTest extends TestCase
         $unused = Customer::factory()->create(['shop_id' => $this->shop->id]);
         $this->actingAs($this->owner)->delete("/{$this->owner->code_user}/clients/{$unused->id}")->assertSessionHas('success');
         $this->assertModelMissing($unused);
+    }
+
+    public function test_an_invoice_is_never_issued_without_its_stock(): void
+    {
+        // Contre-test du 19/12 : 10 vendus pour 5 en stock, facture « Envoyée » et stock intact.
+        $product = \App\Models\Product::factory()->create(['shop_id' => $this->shop->id, 'track_stock' => true, 'stock_quantity' => 5]);
+        $items = fn (int $quantity) => ['items' => [['product_id' => $product->id, 'product_name' => 'Colle', 'quantity' => $quantity, 'unit_price' => 1000]]];
+        $base = "/{$this->owner->code_user}/factures";
+        $this->actingAs($this->owner);
+
+        $this->post($base, $this->form($items(10)))->assertSessionHasErrors('stock');
+        $this->assertSame(0, Invoice::withTrashed()->count());
+
+        $this->post($base, $this->form(['status' => 'draft'] + $items(10)))->assertSessionHasNoErrors();
+        $draft = Invoice::sole();
+
+        $this->put("{$base}/{$draft->id}", $this->form($items(9)))->assertSessionHasErrors('stock');
+        $this->assertSame('draft', $draft->fresh()->status);
+        $this->assertEquals(10, (float) $draft->items()->sole()->quantity);
+
+        $this->post(route('invoices.send', ['code_user' => $this->owner->code_user, 'invoice' => $draft->id]))->assertSessionHasErrors('stock');
+        $this->assertSame('draft', $draft->fresh()->status);
+        $this->assertEquals(5, (float) $product->fresh()->stock_quantity);
+
+        $response = $this->post($base, $this->form($items(4)))->assertSessionHasNoErrors();
+        $sent = Invoice::latest('id')->first();
+        $response->assertRedirect(route('invoices.show', ['code_user' => $this->owner->code_user, 'invoice' => $sent->id]));
+        $this->assertEquals(1, (float) $product->fresh()->stock_quantity);
+    }
+
+    public function test_an_old_invoice_without_due_date_is_overdue_not_undated(): void
+    {
+        $old = $this->invoice();
+        $recent = $this->invoice();
+        Invoice::whereKey($old->id)->update(['due_date' => null, 'invoice_date' => now()->subDays(60)->toDateString()]);
+        Invoice::whereKey($recent->id)->update(['due_date' => null]);
+
+        $kpis = $this->props('creances')['kpis'];
+        $this->assertSame([2, 1, 1], [$kpis['total_count'], $kpis['overdue_count'], $kpis['no_date_count']]);
+        $this->assertSame([$recent->id], array_column($this->props('creances?status=no_date')['invoices']['data'], 'id'));
+    }
+
+    public function test_a_customer_is_not_recorded_twice_in_a_shop(): void
+    {
+        $this->customer->update(['name' => 'Bachir', 'email' => 'bachir@example.com', 'phone' => '+225 07 11 22 33 44']);
+        $url = "/{$this->owner->code_user}/clients";
+        $new = fn (array $attrs) => $this->actingAs($this->owner)->post($url, $attrs + ['shop_id' => $this->shop->id, 'name' => 'Autre']);
+
+        $new(['email' => 'BACHIR@example.com'])->assertSessionHasErrors('email');
+        $new(['phone' => '0711223344'])->assertSessionHasErrors('phone');
+        $new(['phone' => 'xyz'])->assertSessionHasErrors('phone');
+        $new(['phone' => '0799887766', 'email' => 'autre@example.com'])->assertSessionHasNoErrors();
+        $new([])->assertSessionHasNoErrors();
+
+        // Une fiche au numéro mal saisi autrefois reste modifiable.
+        $this->customer->update(['phone' => 'abc']);
+        $this->put("{$url}/{$this->customer->id}", ['shop_id' => $this->shop->id, 'name' => 'Bachir 2', 'phone' => 'abc'])->assertSessionHasNoErrors();
     }
 }

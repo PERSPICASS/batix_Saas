@@ -176,8 +176,13 @@ class CashRegisterController extends Controller
                 throw ValidationException::withMessages(['counted_cash' => 'Cette session est déjà clôturée.']);
             }
 
+            $expected = $session->expectedCash();
+            if (abs((float) $validated['counted_cash'] - (float) $expected) >= 0.01 && blank($validated['closing_notes'] ?? null)) {
+                throw ValidationException::withMessages(['closing_notes' => "Le compte ne tombe pas juste : indiquez le motif de l'écart."]);
+            }
+
             $session->update([
-                'expected_cash' => $session->expectedCash(),
+                'expected_cash' => $expected,
                 'counted_cash' => $validated['counted_cash'],
                 'counted_breakdown' => $breakdown ?: null,
                 'closing_notes' => $validated['closing_notes'] ?? null,

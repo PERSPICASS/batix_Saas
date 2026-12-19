@@ -204,19 +204,18 @@ class InvoiceController extends Controller
             
             // Le calcul des totaux se fait automatiquement via les observers
 
+            // Une facture créée directement émise sort sa marchandise tout de suite ; un
+            // brouillon attendra son émission. DANS la transaction : si le stock manque, la
+            // facture ne doit pas rester émise sans avoir rien sorti.
+            $invoice->load('items')->releaseStock();
+
             return $invoice;
         }));
-
-        // Une facture créée directement émise sort sa marchandise tout de suite ; un
-        // brouillon attendra son émission.
-        if ($invoice->status === 'sent') {
-            $invoice->load('items')->releaseStock();
-        }
 
         // Log activity
         ActivityLogger::created($invoice, $invoice->invoice_number);
 
-        return redirect()->route('invoices.index', ['code_user' => request()->route('code_user')])->with('success', 'Facture créée avec succès.');
+        return redirect()->route('invoices.show', ['code_user' => request()->route('code_user'), 'invoice' => $invoice])->with('success', 'Facture créée avec succès.');
     }
 
     /**
@@ -361,6 +360,9 @@ class InvoiceController extends Controller
             }
 
             // Le calcul des totaux se fait automatiquement via les observers
+
+            // Dans la transaction : sans stock, le brouillon reste un brouillon.
+            $invoice->load('items')->releaseStock();
         });
 
         // Recharger avant de comparer : les observers recalculent les totaux après coup,
@@ -386,10 +388,6 @@ class InvoiceController extends Controller
         $newItems = $this->itemsSnapshot($invoice);
         if ($previousItems !== $newItems) {
             $changes['items'] = ['old' => $previousItems, 'new' => $newItems];
-        }
-
-        if ($invoice->status === 'sent') {
-            $invoice->load('items')->releaseStock();
         }
 
         ActivityLogger::updated($invoice, $changes, $invoice->invoice_number);
@@ -555,8 +553,10 @@ class InvoiceController extends Controller
         if ($invoice->status === 'draft') {
             app(FneService::class)->assertIssuable($invoice->shop, $invoice->customer, $invoice->items->pluck('tax_rate')->all());
 
-            $invoice->update(['status' => 'sent']);
-            $invoice->load('items')->releaseStock();
+            DB::transaction(function () use ($invoice) {
+                $invoice->update(['status' => 'sent']);
+                $invoice->load('items')->releaseStock();
+            });
         }
 
         // La facture est émise à ce stade : l'email n'est qu'une copie au client. Un client

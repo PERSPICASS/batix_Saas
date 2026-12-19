@@ -278,6 +278,11 @@ class QuoteController extends Controller
 
         // Load relationships needed for invoice item creation
         $quote->load('items.product');
+
+        if ($quote->items->isEmpty()) {
+            return redirect()->back()->with('error', "Ce devis n'a aucun article : il n'y a rien à facturer. Créez la facture directement.");
+        }
+
         $invoice = $quote->convertToInvoice();
 
         return redirect()->route('invoices.show', ['code_user' => $code_user, 'invoice' => $invoice])

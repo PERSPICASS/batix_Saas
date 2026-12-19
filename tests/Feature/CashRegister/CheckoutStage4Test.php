@@ -117,7 +117,7 @@ class CheckoutStage4Test extends TestCase
         $session = RegisterSession::openFor($this->owner);
 
         $this->actingAs($this->owner)->post($this->url("caisse/sessions/{$session->id}/cloture"), [
-            'counted_cash' => 1,   // ignoré : le billetage fait foi
+            'closing_notes' => 'Manque 500', 'counted_cash' => 1,   // ignoré : le billetage fait foi
             'counted_breakdown' => ['5000' => 1, '2000' => 2, '500' => 1, '25' => 0],
         ])->assertSessionHasNoErrors()->assertRedirect();
 

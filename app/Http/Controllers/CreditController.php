@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Support\PaymentMethod;
 use App\Support\Receivables;
+use App\Models\Invoice;
 use App\Models\Sale;
 use App\Services\ActivityLogger;
 use Carbon\Carbon;
@@ -63,7 +64,8 @@ class CreditController extends Controller
             $invoiceQuery->whereBetween('due_date', [$todayDate, $soonDate]);
         } elseif ($status === 'no_date') {
             $query->whereNull('credit_due_date');
-            $invoiceQuery->whereNull('due_date');
+            // Sans échéance, une facture ancienne est déjà « en retard » : pas dans les deux.
+            $invoiceQuery->whereNull('due_date')->whereNotIn('invoices.id', Invoice::overdue()->select('id'));
         }
 
         // Tri — dates passées en paramètres et « IS NULL » en tête : valable sur toutes les bases.
@@ -151,7 +153,7 @@ class CreditController extends Controller
                 ->count() + (clone $kpiInvoices)->whereBetween('due_date', [$todayDate, $soonDate])->count(),
             'no_date_count'     => (clone $kpiBase)
                 ->whereNull('credit_due_date')
-                ->count() + (clone $kpiInvoices)->whereNull('due_date')->count(),
+                ->count() + (clone $kpiInvoices)->whereNull('due_date')->whereNotIn('invoices.id', Invoice::overdue()->select('id'))->count(),
         ];
 
         return Inertia::render('Sales/Credits', [

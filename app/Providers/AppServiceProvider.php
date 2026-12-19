@@ -10,6 +10,11 @@ use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Facades\Route;
+use Illuminate\Support\Reflector;
+use Illuminate\Support\Str;
+use Illuminate\Contracts\Routing\UrlRoutable;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\Facades\View;
 use Illuminate\Support\Facades\Vite;
@@ -50,10 +55,36 @@ class AppServiceProvider extends ServiceProvider
         // Une URL inconnue ne passe par aucun middleware : la page 404 sortait dans la langue du
         // serveur, pas celle du visiteur. Posé avant la page, ses textes étant lus avant le gabarit.
         View::composer('errors::*', function () {
-            if (request()->route() === null) {
-                $english = request()->cookie('locale') === 'en' || request()->segment(1) === 'en';
-                app()->setLocale($english ? 'en' : 'fr');
+            // Une fiche introuvable échoue, elle aussi, avant les middlewares de langue.
+            try {
+                $locale = request()->user()?->locale;
+            } catch (\Throwable) {
+                $locale = null;
             }
+            $locale = request()->segment(1) === 'en' ? 'en' : ($locale ?? request()->cookie('locale'));
+            app()->setLocale($locale === 'en' ? 'en' : 'fr');
+        });
+
+        // « /produits/abc » : Postgres refuse ce texte dans une colonne entière, et la page
+        // répondait 500 au lieu de « introuvable ». Vérifié ici pour toutes les routes à la fois.
+        Route::substituteImplicitBindingsUsing(function ($container, $route, $default) {
+            foreach ($route->signatureParameters(['subClass' => UrlRoutable::class]) as $parameter) {
+                $name = array_key_exists($parameter->getName(), $route->parameters()) ? $parameter->getName() : Str::snake($parameter->getName());
+                $value = $route->parameters()[$name] ?? null;
+                $model = Reflector::getParameterClassName($parameter);
+
+                if (! is_string($value) || ! is_subclass_of($model, Model::class)) {
+                    continue;
+                }
+
+                $instance = new $model;
+                $byId = ($route->bindingFieldFor($name) ?? $instance->getRouteKeyName()) === $instance->getKeyName();
+                if ($byId && $instance->getKeyType() === 'int' && filter_var($value, FILTER_VALIDATE_INT) === false) {
+                    throw (new ModelNotFoundException)->setModel($model, [$value]);
+                }
+            }
+
+            return $default();
         });
 
         // Forcer HTTPS en production

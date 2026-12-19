@@ -226,6 +226,7 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
                     product_id: product.id,
                     product_name: parent ? `${parent.name} › ${product.name}` : product.name,
                     unit_price: product.selling_price,
+                    tax_rate: product.tax_rate ?? defaultTaxRate,
                 };
             }),
         );
@@ -561,6 +562,7 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
                         </div>
                         <AddLineButton onClick={addItem} label={t.invoices.form.addLine} />
                         <InputError message={errors.items} />
+                        <InputError message={(errors as Record<string, string>).stock} />
                     </div>
 
                     <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">
@@ -641,6 +643,8 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
                         <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-900">
                             <Search className="size-4 text-amber-300" />
                             <input
+                                autoFocus
+                                data-autofocus
                                 value={customerSearch}
                                 onChange={(e) => setCustomerSearch(e.target.value)}
                                 onKeyDown={handleSearchKeyDown}
@@ -708,6 +712,8 @@ export default function InvoicesCreate({ customers, shops, products }: Props) {
                         <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 py-2 dark:border-white/10 dark:bg-slate-900">
                             <Search className="size-4 text-amber-300" />
                             <input
+                                autoFocus
+                                data-autofocus
                                 value={productSearch}
                                 onChange={(e) => setProductSearch(e.target.value)}
                                 onKeyDown={handleProductSearchKeyDown}

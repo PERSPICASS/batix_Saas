@@ -401,6 +401,7 @@ export default function InvoicesEdit({ invoice, customers, shops, products }: Pr
                         </div>
                         <AddLineButton onClick={addItem} label={t.invoices.form.addLine} />
                         <InputError message={errors.items} />
+                        <InputError message={(errors as Record<string, string>).stock} />
                     </div>
 
                     <div className="rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5">

@@ -462,6 +462,7 @@ export default function CreateQuote({ customers, products }: { customers: Custom
                                 placeholder={t.quotes.form.searchCustomer}
                                 className="w-full !bg-transparent !text-slate-900 dark:!text-slate-100 text-sm caret-amber-300 placeholder:text-slate-400 focus:outline-none"
                                 autoFocus
+                                data-autofocus
                             />
                             {customerSearch && (
                                 <button
@@ -529,6 +530,7 @@ export default function CreateQuote({ customers, products }: { customers: Custom
                                 placeholder={t.quotes.form.searchProduct}
                                 className="w-full !bg-transparent !text-slate-900 dark:!text-slate-100 text-sm caret-amber-300 placeholder:text-slate-400 focus:outline-none"
                                 autoFocus
+                                data-autofocus
                             />
                             {productSearch && (
                                 <button

@@ -1,4 +1,4 @@
-import { isInCoteDIvoire } from '@/utils/shop';
+import { isInCoteDIvoire, shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { PageProps } from '@/types';
@@ -134,7 +134,7 @@ export default function Index({ shops, canCreateShop, remainingShops }: ShopsPag
                                                 <Building2 className="size-6 text-amber-300" />
                                             </div>
                                             <div className="flex-1">
-                                                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{shop.name}</h3>
+                                                <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{shopLabel(shop, shops)}</h3>
                                                 {shop.description && (
                                                     <p className="mt-1 line-clamp-1 text-xs text-slate-400">
                                                         {shop.description}

@@ -199,6 +199,11 @@ class RegisterSessionTest extends TestCase
         $this->sell([['method' => 'cash', 'amount' => 10000]]);
         $session = $this->lastSession();
 
+        // Un écart sans motif ne passe pas.
+        $this->actingAs($this->owner)->post($this->url("caisse/sessions/{$session->id}/cloture"), ['counted_cash' => 14500])
+            ->assertSessionHasErrors('closing_notes');
+        $this->assertTrue($session->fresh()->isOpen());
+
         $this->actingAs($this->owner)->post($this->url("caisse/sessions/{$session->id}/cloture"), [
             'counted_cash' => 14500, 'closing_notes' => 'Pièce de 500 manquante',
         ])->assertRedirect();

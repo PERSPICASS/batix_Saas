@@ -362,8 +362,9 @@ export function CloseRegisterModal({ show, onClose, session }: { show: boolean; 
                         </div>
                     )}
                     <label className="block space-y-1 text-sm text-slate-300">
-                        <span>{t.cashRegister.notes} {t.common.misc.optional}</span>
-                        <textarea rows={2} maxLength={500} value={data.closing_notes} onChange={(e) => setData('closing_notes', e.target.value)} className={input} />
+                        <span>{diff ? `${t.cashRegister.differenceReason} *` : `${t.cashRegister.notes} ${t.common.misc.optional}`}</span>
+                        <textarea rows={2} required={Boolean(diff)} maxLength={500} value={data.closing_notes} onChange={(e) => setData('closing_notes', e.target.value)} className={input} />
+                        {errors.closing_notes && <span className="block text-rose-300">{errors.closing_notes}</span>}
                     </label>
                     <button type="submit" disabled={processing || !hasCount} className={primary}>{t.cashRegister.confirmClose}</button>
                 </div>
