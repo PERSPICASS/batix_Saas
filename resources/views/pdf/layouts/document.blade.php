@@ -28,8 +28,10 @@
 
         .party {
             border: 0.6pt solid #ccc;
-            padding: 7pt;
-            margin-top: 14pt;
+            padding: 6pt 7pt;
+            margin-top: 8pt;
+            text-align: left;
+            word-wrap: break-word;
         }
 
         .lines { margin-top: 14pt; }
@@ -125,14 +127,15 @@
             <h1>@yield('title')</h1>
             <div class="bold">@yield('number')</div>
             @yield('meta')
+            {{-- Sous les références plutôt qu'en pleine largeur : la place gagnée évite souvent
+                 une deuxième page. --}}
+            <div class="party">
+                <div class="muted">@yield('party-label', __('documents.customer'))</div>
+                @yield('party')
+            </div>
         </td>
     </tr>
 </table>
-
-<div class="party">
-    <div class="muted">@yield('party-label', __('documents.customer'))</div>
-    @yield('party')
-</div>
 
 @yield('lines')
 
