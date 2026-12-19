@@ -191,7 +191,7 @@ class InvoiceFreezeTest extends TestCase
         $invoice = $this->invoice($shop, 'sent');
 
         $this->actingAs($user)
-            ->post("/{$user->code_user}/factures/{$invoice->id}/statut", ['status' => 'paid']);
+            ->post("/{$user->code_user}/factures/{$invoice->id}/statut", ['status' => 'paid', 'payment_method' => 'cash']);
 
         $log = ActivityLog::where('action', 'update')->latest('id')->first();
 

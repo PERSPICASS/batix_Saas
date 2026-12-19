@@ -37,7 +37,9 @@ class InvoiceController extends Controller
                     $q->orWhereHas('customer', fn ($c) => $this->applyTextSearch($c, ['name'], $term));
                 });
             })
-            ->when($request->filled('status'), fn ($q) => $q->where('status', $request->query('status')))
+            ->when($request->filled('status'), fn ($q) => $request->query('status') === 'overdue'
+                ? $q->overdue()
+                : $q->where('status', $request->query('status')))
             ->when($request->filled('since'), fn ($q) => $q->where('updated_at', '>', $request->query('since')))
             ->orderByDesc('invoice_date')
             ->paginate($this->resolvePerPage($request));

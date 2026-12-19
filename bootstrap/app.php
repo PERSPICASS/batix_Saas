@@ -3,6 +3,7 @@
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Request;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -30,9 +31,14 @@ return Application::configure(basePath: dirname(__DIR__))
             \App\Http\Middleware\EnsureAccountIsActive::class,
         ]);
 
-        $middleware->trustProxies(at: [
-            '*',
-        ]);
+        // La CHAÎNE '*', pas un tableau : Laravel ne reconnaît le joker que sous cette forme.
+        // `['*']` était pris pour une adresse IP, aucun proxy n'était donc de confiance et
+        // toutes les connexions étaient journalisées avec l'IP du conteneur nginx.
+        // X-Forwarded-Host est laissé de côté : rien dans l'application n'en a besoin.
+        $middleware->trustProxies(
+            at: '*',
+            headers: Request::HEADER_X_FORWARDED_FOR | Request::HEADER_X_FORWARDED_PORT | Request::HEADER_X_FORWARDED_PROTO,
+        );
 
         $middleware->alias([
             'subscription.limits' => \App\Http\Middleware\CheckSubscriptionLimits::class,

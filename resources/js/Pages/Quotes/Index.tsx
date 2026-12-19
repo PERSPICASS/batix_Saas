@@ -8,6 +8,7 @@ import { router } from '@inertiajs/react';
 import { useRoute } from '@/utils/route';
 import { useLocale } from '@/contexts/LocaleContext';
 import Currency from '@/Components/Currency';
+import { formatDate } from '@/utils/dateFormat';
 
 interface Quote {
     id: number;
@@ -20,13 +21,18 @@ interface Quote {
     status: 'draft' | 'sent' | 'accepted' | 'expired' | 'rejected';
     quote_date: string;
     expiry_date: string;
+    is_expired: boolean;
     total: number;
     created_at: string;
 }
 
-export default function QuotesIndex({ quotes, filters = {} }: { quotes: any; filters?: any }) {
+export default function QuotesIndex({ quotes, stats, filters = {} }: {
+    quotes: any;
+    stats: { total: number; pending: number; accepted: number; expired: number };
+    filters?: any;
+}) {
     const route = useRoute();
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const [confirmDelete, setConfirmDelete] = useState<number | null>(null);
     const [searchTerm, setSearchTerm] = useState(filters.search || '');
     const [statusFilter, setStatusFilter] = useState(filters.status || '');
@@ -90,8 +96,8 @@ export default function QuotesIndex({ quotes, filters = {} }: { quotes: any; fil
             key: 'status',
             label: t.quotes.columns.status,
             render: (quote: Quote) => (
-                <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusColors[quote.status]}`}>
-                    {statusLabels[quote.status]}
+                <span className={`px-3 py-1 rounded-full text-xs font-medium ${statusColors[quote.is_expired ? 'expired' : quote.status]}`}>
+                    {statusLabels[quote.is_expired ? 'expired' : quote.status]}
                 </span>
             ),
         },
@@ -99,7 +105,7 @@ export default function QuotesIndex({ quotes, filters = {} }: { quotes: any; fil
             key: 'expiry_date',
             label: t.quotes.columns.expiryDate,
             render: (quote: Quote) => (
-                <span className="text-sm text-slate-500 dark:text-slate-400">{new Date(quote.expiry_date).toLocaleDateString('fr-FR')}</span>
+                <span className="text-sm text-slate-500 dark:text-slate-400">{formatDate(quote.expiry_date, locale)}</span>
             ),
         },
         {
@@ -171,22 +177,26 @@ export default function QuotesIndex({ quotes, filters = {} }: { quotes: any; fil
 
             <section className="space-y-6">
                 {/* Stats */}
-                <div className="grid gap-4 md:grid-cols-3">
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
                         <p className="text-sm text-slate-500 dark:text-slate-400">Total devis</p>
-                        <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{quotes.total}</p>
+                        <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{stats.total}</p>
                     </div>
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
                         <p className="text-sm text-slate-500 dark:text-slate-400">En attente</p>
                         <p className="mt-1 text-2xl font-bold text-blue-400">
-                            {quotes.data?.filter((q: Quote) => q.status === 'sent').length || 0}
+                            {stats.pending}
                         </p>
                     </div>
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
                         <p className="text-sm text-slate-500 dark:text-slate-400">Acceptés</p>
                         <p className="mt-1 text-2xl font-bold text-green-400">
-                            {quotes.data?.filter((q: Quote) => q.status === 'accepted').length || 0}
+                            {stats.accepted}
                         </p>
+                    </div>
+                    <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
+                        <p className="text-sm text-slate-500 dark:text-slate-400">{t.quotes.stats.expired}</p>
+                        <p className="mt-1 text-2xl font-bold text-red-400">{stats.expired}</p>
                     </div>
                 </div>
 

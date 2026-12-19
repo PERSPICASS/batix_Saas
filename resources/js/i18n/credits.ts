@@ -76,6 +76,11 @@ export const credits = {
             noDate: 'Sans échéance',
             dueSoonDesc: 'dans les 7 prochains jours',
             noDateDesc: 'pas de date fixée',
+            documents: (n: number) => `${n} vente${n > 1 ? 's' : ''} ou facture${n > 1 ? 's' : ''}`,
+        },
+        invoices: {
+            title: 'Factures à encaisser',
+            customerInvoice: 'Client / Facture',
         },
         filters: {
             searchPlaceholder: 'Rechercher ticket, client...',
@@ -97,7 +102,7 @@ export const credits = {
         empty: {
             noCredits: 'Aucune créance trouvée',
             tryModifyFilters: 'Essayez de modifier vos filtres',
-            allSettled: 'Toutes les ventes sont soldées',
+            allSettled: 'Aucune vente à crédit en cours',
         },
         messages: {
             noCredits: 'Aucune créance trouvée',
@@ -189,6 +194,11 @@ export const credits = {
             noDate: 'No due date',
             dueSoonDesc: 'in the next 7 days',
             noDateDesc: 'no date set',
+            documents: (n: number) => `${n} sale${n !== 1 ? 's' : ''} or invoice${n !== 1 ? 's' : ''}`,
+        },
+        invoices: {
+            title: 'Unpaid invoices',
+            customerInvoice: 'Customer / Invoice',
         },
         filters: {
             searchPlaceholder: 'Search ticket, customer...',

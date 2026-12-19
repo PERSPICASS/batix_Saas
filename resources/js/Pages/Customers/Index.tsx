@@ -18,7 +18,8 @@ interface Customer {
     name: string;
     email: string | null;
     phone: string | null;
-    total_purchases: string;
+    total_purchases: number;
+    amount_due: number;
     credit_balance: string | null;
     is_active: boolean;
     shop: Shop;
@@ -76,7 +77,15 @@ export default function CustomersIndex({ customers }: Props) {
                             key: 'total_purchases',
                             label: t.customers.columns.totalPurchases,
                             align: 'right',
-                            render: (customer) => <Currency amount={parseFloat(customer.total_purchases)} />,
+                            render: (customer) => <Currency amount={customer.total_purchases} />,
+                        },
+                        {
+                            key: 'amount_due',
+                            label: t.customers.columns.amountDue,
+                            align: 'right',
+                            render: (customer) => customer.amount_due > 0
+                                ? <span className="font-semibold text-red-600 dark:text-red-400"><Currency amount={customer.amount_due} /></span>
+                                : <span className="text-slate-400">-</span>,
                         },
                         {
                             key: 'credit_balance',

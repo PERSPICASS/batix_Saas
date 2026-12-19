@@ -27,6 +27,7 @@ interface User {
 }
 
 interface StockMovement {
+    is_system: boolean;
     id: number;
     type: string;
     quantity: number;
@@ -152,8 +153,8 @@ export default function StocksIndex({ movements, shops, product, filters }: Prop
                 movement.user ? (
                     <span className="text-sm text-slate-600 dark:text-slate-300">{movement.user.name}</span>
                 ) : (
-                    <span className="text-sm italic text-slate-500 dark:text-slate-400" title={t.stocks.unknownAuthorHint}>
-                        {t.stocks.unknownAuthor}
+                    <span className="text-sm italic text-slate-500 dark:text-slate-400" title={movement.is_system ? t.stocks.systemAuthorHint : t.stocks.unknownAuthorHint}>
+                        {movement.is_system ? t.stocks.systemAuthor : t.stocks.unknownAuthor}
                     </span>
                 ),
         },

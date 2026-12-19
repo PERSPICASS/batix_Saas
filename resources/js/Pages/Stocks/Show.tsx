@@ -37,6 +37,7 @@ interface StockMovement {
     shop: Shop | null;
     product: Product | null;
     user: User | null;
+    is_system: boolean;
 }
 
 interface Props {
@@ -101,8 +102,8 @@ export default function StocksShow({ movement }: Props) {
                                 {movement.user ? (
                                     <p className="font-medium text-slate-700 dark:text-slate-200">{movement.user.name}</p>
                                 ) : (
-                                    <p className="font-medium italic text-slate-500 dark:text-slate-400" title={t.stocks.unknownAuthorHint}>
-                                        {t.stocks.unknownAuthor}
+                                    <p className="font-medium italic text-slate-500 dark:text-slate-400" title={movement.is_system ? t.stocks.systemAuthorHint : t.stocks.unknownAuthorHint}>
+                                        {movement.is_system ? t.stocks.systemAuthor : t.stocks.unknownAuthor}
                                     </p>
                                 )}
                             </div>

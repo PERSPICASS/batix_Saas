@@ -7,6 +7,7 @@ use App\Models\Customer;
 use App\Models\Invoice;
 use App\Models\Shop;
 use App\Models\User;
+use App\Support\CustomerFigures;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Route;
 use PHPUnit\Framework\Attributes\DataProvider;
@@ -215,11 +216,17 @@ class CreditNoteTest extends TestCase
         $user = $this->owner($shop);
         $invoice = $this->invoice($shop, 'paid');
 
-        $this->assertSame('1000.00', (string) $invoice->customer->fresh()->total_purchases);
+        $figures = function () use ($invoice) {
+            $customer = $invoice->customer->fresh();
+            CustomerFigures::attach([$customer]);
+
+            return $customer->total_purchases;
+        };
+        $this->assertSame(1000.0, $figures());
 
         $this->credit($user, $invoice, 3)->assertSessionHas('success');
 
-        $this->assertSame('700.00', (string) $invoice->customer->fresh()->total_purchases);
+        $this->assertSame(700.0, $figures());
     }
 
     public function test_another_tenants_invoice_cannot_be_credited(): void

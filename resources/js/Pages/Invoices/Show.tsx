@@ -48,6 +48,7 @@ interface Invoice {
     invoice_date: string;
     due_date: string | null;
     status: string;
+    is_overdue: boolean;
     payment_method: string | null;
     subtotal: string | number;
     tax_amount: string | number;
@@ -123,6 +124,7 @@ export default function InvoicesShow({ invoice, creditNotes, creditedTotal, netT
     type PendingAction = 'send' | 'paid' | 'cancelled';
     const [pending, setPending] = useState<PendingAction | null>(null);
     const [processing, setProcessing] = useState(false);
+    const [paymentMethod, setPaymentMethod] = useState(invoice.payment_method ?? '');
 
     const runPending = () => {
         if (!pending) return;
@@ -135,7 +137,10 @@ export default function InvoicesShow({ invoice, creditNotes, creditedTotal, netT
             return;
         }
 
-        router.post(route('invoices.status', { invoice: invoice.id }), { status: pending }, done);
+        router.post(route('invoices.status', { invoice: invoice.id }), {
+            status: pending,
+            ...(pending === 'paid' ? { payment_method: paymentMethod } : {}),
+        }, done);
     };
 
     const customerEmail = (invoice.customer as { email?: string | null })?.email;
@@ -365,7 +370,7 @@ export default function InvoicesShow({ invoice, creditNotes, creditedTotal, netT
                         </div>
                         <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 print:border print:bg-transparent dark:border-white/10 dark:bg-slate-900/40">
                             <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Statut</p>
-                            <p className="mt-1 text-slate-900 dark:text-white">{statusLabels[invoice.status] || invoice.status}</p>
+                            <p className="mt-1 text-slate-900 dark:text-white">{invoice.is_overdue ? statusLabels.overdue : statusLabels[invoice.status] || invoice.status}</p>
                         </div>
                         <div className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-right print:border print:bg-transparent dark:border-white/10 dark:bg-slate-900/40">
                             <p className="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Mode de paiement</p>
@@ -552,7 +557,24 @@ export default function InvoicesShow({ invoice, creditNotes, creditedTotal, netT
                     message={confirmCopy[pending].message}
                     confirmText={confirmCopy[pending].confirmText}
                     tone={confirmCopy[pending].tone}
-                />
+                    confirmDisabled={pending === 'paid' && !paymentMethod}
+                >
+                    {pending === 'paid' && (
+                        <label className="mt-4 block text-sm font-medium text-slate-700 dark:text-slate-200">
+                            {t.invoices.form.paymentMethod} *
+                            <select
+                                value={paymentMethod}
+                                onChange={(e) => setPaymentMethod(e.target.value)}
+                                className="mt-1 block w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-slate-900 focus:border-amber-300 focus:outline-none focus:ring-1 focus:ring-amber-300 dark:border-white/15 dark:bg-slate-950 dark:text-slate-200"
+                            >
+                                <option value="">{t.invoices.form.choosePaymentMethod}</option>
+                                {Object.entries(paymentLabels).map(([value, label]) => (
+                                    <option key={value} value={value}>{label}</option>
+                                ))}
+                            </select>
+                        </label>
+                    )}
+                </ConfirmDeleteModal>
             )}
         </AuthenticatedLayout>
     );

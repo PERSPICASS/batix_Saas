@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import Modal from '@/Components/Modal';
 import { AlertTriangle, CheckCircle, Send } from 'lucide-react';
 import { useLocale } from '@/contexts/LocaleContext';
@@ -19,6 +20,10 @@ interface ConfirmDeleteModalProps {
     processingText?: string;
     /** 'danger' (défaut) pour une action destructrice, 'success' pour une action validante, 'send' pour un envoi. */
     tone?: 'danger' | 'success' | 'send';
+    /** Empêche de confirmer tant qu'une information manque. */
+    confirmDisabled?: boolean;
+    /** Un champ à remplir avant de confirmer (ex. le mode de paiement). */
+    children?: ReactNode;
 }
 
 export default function ConfirmDeleteModal({
@@ -32,6 +37,8 @@ export default function ConfirmDeleteModal({
     processing = false,
     processingText,
     tone = 'danger',
+    confirmDisabled = false,
+    children,
 }: ConfirmDeleteModalProps) {
     const { t } = useLocale();
 
@@ -70,6 +77,7 @@ export default function ConfirmDeleteModal({
                     <div className="flex-1">
                         <h3 className="text-lg font-semibold text-slate-900 dark:text-white">{resolvedTitle}</h3>
                         <p className="mt-2 text-sm text-slate-600 dark:text-slate-300">{message}</p>
+                        {children}
                     </div>
                 </div>
 
@@ -85,7 +93,7 @@ export default function ConfirmDeleteModal({
                     <button
                         type="button"
                         onClick={onConfirm}
-                        disabled={processing}
+                        disabled={processing || confirmDisabled}
                         className={`rounded-lg px-4 py-2 text-sm font-medium text-white transition disabled:opacity-50 ${toneClasses.button}`}
                     >
                         {processing ? (processingText ?? t.common.actions.deleting) : resolvedConfirmText}

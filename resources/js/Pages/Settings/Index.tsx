@@ -2,6 +2,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
 import { useLocale } from '@/contexts/LocaleContext';
+import { intlLocale } from '@/utils/dateFormat';
 import { useRoute } from '@/utils/route';
 import { PageProps } from '@/types';
 import {
@@ -67,7 +68,7 @@ interface Props {
 
 export default function Settings({ shop, currencies, error, fne }: Props) {
     const route = useRoute();
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const { auth } = usePage<PageProps>().props;
     // Propriétaire ou co-gérant : les paramètres s'appliquent à toutes les boutiques du compte.
     const isSuperAdmin = auth.user?.is_account_admin === true;
@@ -594,9 +595,9 @@ export default function Settings({ shop, currencies, error, fne }: Props) {
                                     ))}
                                     <p className="text-xs text-slate-500 dark:text-slate-400 sm:col-span-3">
                                         {t.cashRegister.loyaltyExample
-                                            .replace(':earn', Number(data.loyalty_earn_per || 0).toLocaleString())
-                                            .replace(':value', Number(data.loyalty_point_value || 0).toLocaleString())
-                                            .replace(':min', Number(data.loyalty_min_redeem || 0).toLocaleString())}
+                                            .replace(':earn', Number(data.loyalty_earn_per || 0).toLocaleString(intlLocale(locale)))
+                                            .replace(':value', Number(data.loyalty_point_value || 0).toLocaleString(intlLocale(locale)))
+                                            .replace(':min', Number(data.loyalty_min_redeem || 0).toLocaleString(intlLocale(locale)))}
                                     </p>
                                 </div>
                             )}

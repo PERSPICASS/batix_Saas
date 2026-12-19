@@ -7,13 +7,15 @@ import { useState } from 'react';
 import { useRoute } from '@/utils/route';
 import Currency from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatDate } from '@/utils/dateFormat';
 
 interface Customer { id: number; name: string }
 interface Invoice {
     id: number;
     invoice_number: string;
     invoice_date: string;
-    due_date: string;
+    due_date: string | null;
+    is_overdue: boolean;
     status: string;
     total: string | number | null;
     total_amount?: string | number | null;
@@ -30,13 +32,17 @@ interface PaginatedInvoices {
     links: Array<{ url: string | null; label: string; active: boolean }>;
 }
 
-interface Props { invoices: PaginatedInvoices }
+interface Props {
+    invoices: PaginatedInvoices;
+    stats: { total: number; paid: number; sent: number; overdue: number };
+    filters: { search?: string; status?: string };
+}
 
-export default function InvoicesIndex({ invoices }: Props) {
+export default function InvoicesIndex({ invoices, stats, filters }: Props) {
     const route = useRoute();
     const { t, locale } = useLocale();
-    const [searchTerm, setSearchTerm] = useState('');
-    const [statusFilter, setStatusFilter] = useState('');
+    const [searchTerm, setSearchTerm] = useState(filters.search ?? '');
+    const [statusFilter, setStatusFilter] = useState(filters.status ?? '');
 
     const handleSearch = () => {
         router.get(route('invoices.index'), { search: searchTerm, status: statusFilter }, { preserveState: true });
@@ -102,17 +108,17 @@ export default function InvoicesIndex({ invoices }: Props) {
         {
             key: 'invoice_date',
             label: t.invoices.columns.date,
-            render: (invoice: Invoice) => new Date(invoice.invoice_date).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB'),
+            render: (invoice: Invoice) => formatDate(invoice.invoice_date, locale),
         },
         {
             key: 'due_date',
             label: t.invoices.columns.dueDate,
-            render: (invoice: Invoice) => new Date(invoice.due_date).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB'),
+            render: (invoice: Invoice) => formatDate(invoice.due_date, locale),
         },
         {
             key: 'status',
             label: t.invoices.columns.status,
-            render: (invoice: Invoice) => getStatusBadge(invoice.status),
+            render: (invoice: Invoice) => getStatusBadge(invoice.is_overdue ? 'overdue' : invoice.status),
         },
         {
             key: 'total',
@@ -163,13 +169,6 @@ export default function InvoicesIndex({ invoices }: Props) {
         },
     ];
 
-    const statCounts = {
-        total: invoices.total,
-        paid: invoices.data.filter(inv => inv.status === 'paid').length,
-        sent: invoices.data.filter(inv => inv.status === 'sent').length,
-        overdue: invoices.data.filter(inv => inv.status === 'overdue').length,
-    };
-
     return (
         <AuthenticatedLayout header={<h1 className="text-xl font-semibold text-slate-900 dark:text-white">{t.invoices.title}</h1>}>
             <Head title={t.invoices.title} />
@@ -178,19 +177,19 @@ export default function InvoicesIndex({ invoices }: Props) {
                 <div className="grid gap-4 md:grid-cols-4">
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
                         <p className="text-sm text-slate-500 dark:text-slate-400">{t.invoices.title}</p>
-                        <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{statCounts.total}</p>
+                        <p className="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{stats.total}</p>
                     </div>
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
                         <p className="text-sm text-slate-500 dark:text-slate-400">{t.invoices.status.paid}</p>
-                        <p className="mt-1 text-2xl font-bold text-green-400">{statCounts.paid}</p>
+                        <p className="mt-1 text-2xl font-bold text-green-400">{stats.paid}</p>
                     </div>
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
                         <p className="text-sm text-slate-500 dark:text-slate-400">{t.invoices.status.sent}</p>
-                        <p className="mt-1 text-2xl font-bold text-blue-400">{statCounts.sent}</p>
+                        <p className="mt-1 text-2xl font-bold text-blue-400">{stats.sent}</p>
                     </div>
                     <div className="rounded-xl border border-gray-200 bg-white p-4 dark:border-white/10 dark:bg-white/5">
                         <p className="text-sm text-slate-500 dark:text-slate-400">{t.invoices.status.overdue}</p>
-                        <p className="mt-1 text-2xl font-bold text-red-400">{statCounts.overdue}</p>
+                        <p className="mt-1 text-2xl font-bold text-red-400">{stats.overdue}</p>
                     </div>
                 </div>
 

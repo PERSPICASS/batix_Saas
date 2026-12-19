@@ -50,7 +50,9 @@ export const stocks = {
         // Un mouvement garde son histoire même quand son auteur disparaît (compte supprimé,
         // écriture système) : user_id est nullable depuis juillet 2026.
         unknownAuthor: 'Auteur inconnu',
-        unknownAuthorHint: 'Écriture système, ou compte de l’auteur supprimé depuis',
+        unknownAuthorHint: 'Compte de l’auteur supprimé depuis',
+        systemAuthor: 'Système',
+        systemAuthorHint: 'Écrit par la mise en cohérence du registre de stock, pas par une personne',
         unknownValue: '—',
         filters: {
             allTypes: 'Tous les types',
@@ -133,7 +135,9 @@ export const stocks = {
             delete: 'Delete',
         },
         unknownAuthor: 'Unknown author',
-        unknownAuthorHint: 'System-written, or the author’s account was deleted since',
+        unknownAuthorHint: 'The author’s account was deleted since',
+        systemAuthor: 'System',
+        systemAuthorHint: 'Written by the stock ledger reconciliation, not by a person',
         unknownValue: '—',
         filters: {
             allTypes: 'All types',

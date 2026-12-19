@@ -17,7 +17,9 @@ class CustomerResource extends JsonResource
             'phone' => $this->phone,
             'address' => $this->address,
             'is_active' => $this->is_active,
+            // Posés par CustomerFigures::attach().
             'total_purchases' => (float) $this->total_purchases,
+            'amount_due' => (float) $this->amount_due,
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),
         ];

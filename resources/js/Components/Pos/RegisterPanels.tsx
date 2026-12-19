@@ -1,6 +1,7 @@
 import Modal from '@/Components/Modal';
 import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatTime } from '@/utils/dateFormat';
 import { useRoute } from '@/utils/route';
 import { useForm } from '@inertiajs/react';
 import { FormEvent, ReactNode, useState } from 'react';
@@ -67,8 +68,6 @@ export interface SessionSale {
     created_at: string;
     payments: { id: number; method: string; amount: string }[];
 }
-
-export const timeOf = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 const input = 'w-full rounded-xl border border-white/15 bg-slate-950 px-4 py-3 text-white placeholder-slate-500 focus:border-amber-300 focus:outline-none focus:ring-0';
 const primary = 'w-full rounded-xl bg-amber-300 py-3 text-base font-bold text-slate-950 hover:bg-amber-200 disabled:opacity-40';
@@ -234,7 +233,7 @@ export function CashBreakdown({ session }: { session: SessionSummary }) {
  * oublis ou doublons à vérifier sur le relevé de l'opérateur.
  */
 export function MomoCheck({ data, dark = true, detailed = false }: { data?: MomoCheckData; dark?: boolean; detailed?: boolean }) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const { formatCurrency } = useShopSettings();
     const labels = t.common.payment as Record<string, string>;
     if (!data) return null;
@@ -264,7 +263,7 @@ export function MomoCheck({ data, dark = true, detailed = false }: { data?: Momo
                     {rows.map((p) => (
                         <li key={p.id} className="flex items-center justify-between gap-3">
                             <span className="min-w-0 truncate">
-                                <span className={muted}>{timeOf(p.created_at)} · {p.ticket_number} · {labels[p.method] ?? p.method}</span>
+                                <span className={muted}>{formatTime(p.created_at, locale)} · {p.ticket_number} · {labels[p.method] ?? p.method}</span>
                                 {' '}
                                 {p.reference
                                     ? <span className={`font-mono ${p.duplicate ? 'text-rose-600 dark:text-rose-300' : ''}`}>{p.reference}{p.duplicate && ` (${t.cashRegister.duplicate})`}</span>
@@ -377,7 +376,7 @@ export function HeldSalesModal({ show, onClose, heldSales, onResume, onDiscard, 
     show: boolean; onClose: () => void; heldSales: HeldSale[];
     onResume: (held: HeldSale) => void; onDiscard: (held: HeldSale) => void; ticketInProgress: boolean;
 }) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const { formatCurrency } = useShopSettings();
 
     return (
@@ -391,7 +390,7 @@ export function HeldSalesModal({ show, onClose, heldSales, onResume, onDiscard, 
                         <li key={h.id} className="flex items-center justify-between gap-3 py-3">
                             <div className="min-w-0">
                                 <p className="truncate font-medium text-white">{h.label}</p>
-                                <p className="text-xs text-slate-400">{timeOf(h.created_at)} · {formatCurrency(parseFloat(h.total))}</p>
+                                <p className="text-xs text-slate-400">{formatTime(h.created_at, locale)} · {formatCurrency(parseFloat(h.total))}</p>
                             </div>
                             <div className="flex shrink-0 gap-2">
                                 <button type="button" onClick={() => onDiscard(h)} className="rounded-lg px-3 py-2 text-sm text-slate-400 hover:bg-white/10 hover:text-white">
@@ -410,7 +409,7 @@ export function HeldSalesModal({ show, onClose, heldSales, onResume, onDiscard, 
 }
 
 export function SessionSalesModal({ show, onClose, sales, session }: { show: boolean; onClose: () => void; sales: SessionSale[] | undefined; session: SessionSummary }) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const { formatCurrency } = useShopSettings();
     const labels = t.common.payment as Record<string, string>;
 
@@ -433,7 +432,7 @@ export function SessionSalesModal({ show, onClose, sales, session }: { show: boo
                         <li key={s.id} className="flex items-center justify-between gap-3 py-2.5 text-sm">
                             <span className="min-w-0">
                                 <span className="font-medium text-white">{s.ticket_number}</span>
-                                <span className="ml-2 text-slate-400">{timeOf(s.created_at)} · {labels[s.payment_method] ?? s.payment_method}</span>
+                                <span className="ml-2 text-slate-400">{formatTime(s.created_at, locale)} · {labels[s.payment_method] ?? s.payment_method}</span>
                                 {s.status === 'cancelled' && <span className="ml-2 text-rose-300">{t.cashRegister.cancelled}</span>}
                             </span>
                             <span className={`shrink-0 tabular-nums font-semibold ${s.status === 'cancelled' ? 'text-slate-500 line-through' : 'text-white'}`}>

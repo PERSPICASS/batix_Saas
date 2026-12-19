@@ -2,6 +2,7 @@ import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import PaginationLinks from '@/Components/PaginationLinks';
 import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatDateTime } from '@/utils/dateFormat';
 import { useRoute } from '@/utils/route';
 import { Head, Link, router, useForm } from '@inertiajs/react';
 import { FormEvent } from 'react';
@@ -32,10 +33,9 @@ interface Props {
 }
 
 const card = 'rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5';
-const dateTime = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 
 export default function CashRegistersIndex({ sessions, registers, canManage }: Props) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const route = useRoute();
     const { formatCurrency } = useShopSettings();
     const { data, setData, post, processing, errors, reset } = useForm({ name: '' });
@@ -89,13 +89,13 @@ export default function CashRegistersIndex({ sessions, registers, canManage }: P
                                                 </Link>
                                             </td>
                                             <td className="px-4 py-3">
-                                                {dateTime(s.opened_at)}
+                                                {formatDateTime(s.opened_at, locale)}
                                                 <span className="block text-xs text-slate-500 dark:text-slate-400">{s.opened_by_name}</span>
                                             </td>
                                             <td className="px-4 py-3">
                                                 {s.closed_at ? (
                                                     <>
-                                                        {dateTime(s.closed_at)}
+                                                        {formatDateTime(s.closed_at, locale)}
                                                         <span className="block text-xs text-slate-500 dark:text-slate-400">{s.closed_by_name}</span>
                                                     </>
                                                 ) : (

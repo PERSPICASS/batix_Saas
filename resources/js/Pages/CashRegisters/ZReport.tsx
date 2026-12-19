@@ -1,6 +1,7 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatTime } from '@/utils/dateFormat';
 import { useRoute } from '@/utils/route';
 import { Head, Link, router } from '@inertiajs/react';
 import { AlertTriangle, Printer } from 'lucide-react';
@@ -40,7 +41,6 @@ interface Props {
 }
 
 const card = 'rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5 print:border-0 print:p-0';
-const time = (iso: string) => new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
 
 export default function ZReport({ date, shop, sessions, totals, outside }: Props) {
     const { t, locale } = useLocale();
@@ -145,7 +145,7 @@ export default function ZReport({ date, shop, sessions, totals, outside }: Props
                                             <td className="py-2 pr-3">
                                                 <Link href={route('cash-registers.sessions.show', { session: s.id })} className="font-medium hover:underline print:no-underline">{s.register?.name ?? '—'}</Link>
                                                 <span className="block text-xs text-slate-500">
-                                                    {time(s.opened_at)} – {s.closed_at ? time(s.closed_at) : t.cashRegister.openNow}
+                                                    {formatTime(s.opened_at, locale)} – {s.closed_at ? formatTime(s.closed_at, locale) : t.cashRegister.openNow}
                                                 </span>
                                             </td>
                                             <td className="py-2 pr-3">{s.opened_by_name}<span className="block text-xs text-slate-500">{t.cashRegister.salesCount(s.sales_count)}</span></td>

@@ -1,8 +1,9 @@
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { useShopSettings } from '@/Components/Currency';
 import { useLocale } from '@/contexts/LocaleContext';
+import { formatDateTime, formatTime } from '@/utils/dateFormat';
 import { useRoute } from '@/utils/route';
-import { MomoCheck, SessionSale, SessionSummary, timeOf } from '@/Components/Pos/RegisterPanels';
+import { MomoCheck, SessionSale, SessionSummary } from '@/Components/Pos/RegisterPanels';
 import { Head, Link } from '@inertiajs/react';
 import { Printer } from 'lucide-react';
 
@@ -31,10 +32,9 @@ interface Props {
 }
 
 const card = 'rounded-2xl border border-gray-200 bg-white p-5 dark:border-white/10 dark:bg-white/5 print:border-0 print:p-0';
-const dateTime = (iso: string) => new Date(iso).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 
 export default function CashRegistersShow({ session, sales, movements }: Props) {
-    const { t } = useLocale();
+    const { t, locale } = useLocale();
     const route = useRoute();
     const { formatCurrency } = useShopSettings();
     const labels = t.common.payment as Record<string, string>;
@@ -70,11 +70,11 @@ export default function CashRegistersShow({ session, sales, movements }: Props) 
                         <div>
                             <h2 className="text-lg font-bold text-slate-900 dark:text-white">{session.register?.name}</h2>
                             <p className="text-sm text-slate-500 dark:text-slate-400">
-                                {t.cashRegister.openedBy} {session.opened_by_name} · {dateTime(session.opened_at)}
+                                {t.cashRegister.openedBy} {session.opened_by_name} · {formatDateTime(session.opened_at, locale)}
                             </p>
                             {session.closed_at && (
                                 <p className="text-sm text-slate-500 dark:text-slate-400">
-                                    {t.cashRegister.closedBy} {session.closed_by_name} · {dateTime(session.closed_at)}
+                                    {t.cashRegister.closedBy} {session.closed_by_name} · {formatDateTime(session.closed_at, locale)}
                                 </p>
                             )}
                         </div>
@@ -139,7 +139,7 @@ export default function CashRegistersShow({ session, sales, movements }: Props) 
                             {movements.map((m) => (
                                 <li key={m.id} className="flex justify-between gap-3 py-2 text-slate-700 dark:text-slate-200">
                                     <span>
-                                        {timeOf(m.created_at)} · {m.reason}
+                                        {formatTime(m.created_at, locale)} · {m.reason}
                                         {m.expense_id && <span className="ml-2 rounded bg-amber-100 px-1.5 text-xs text-amber-800 dark:bg-amber-300/15 dark:text-amber-300">{t.cashRegister.expense}</span>}
                                         {m.user && <span className="ml-2 text-xs text-slate-500">{m.user.name}</span>}
                                     </span>
@@ -168,7 +168,7 @@ export default function CashRegistersShow({ session, sales, movements }: Props) 
                                     <tr key={s.id} className="text-slate-700 dark:text-slate-200">
                                         <td className="py-2">
                                             <Link href={route('sales.show', { sale: s.id })} className="font-medium hover:underline print:no-underline">{s.ticket_number}</Link>
-                                            <span className="ml-2 text-xs text-slate-500">{timeOf(s.created_at)}</span>
+                                            <span className="ml-2 text-xs text-slate-500">{formatTime(s.created_at, locale)}</span>
                                         </td>
                                         <td className="py-2 text-xs">
                                             {s.status === 'cancelled'

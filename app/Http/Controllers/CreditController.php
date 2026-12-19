@@ -3,9 +3,11 @@
 namespace App\Http\Controllers;
 
 use App\Support\PaymentMethod;
+use App\Support\Receivables;
 use App\Models\Sale;
 use App\Services\ActivityLogger;
 use Carbon\Carbon;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -31,27 +33,18 @@ class CreditController extends Controller
         $shopIds = $shops->pluck('id');
 
         // Base : ventes avec un reste > 0, non annulées
-        $query = Sale::with(['shop', 'customer', 'user'])
-            ->whereIn('shop_id', $shopIds)
-            ->whereIn('status', ['pending', 'completed'])
-            ->where('remaining_amount', '>', 0);
-
-        // Restriction caissier
-        if (in_array($user->role, ['cashier', 'caisse', 'employee'])) {
-            $query->where('user_id', $user->id);
-        }
-
-        // Filtrer par boutique active
-        if ($activeShopId) {
-            $query->where('shop_id', $activeShopId);
-        } elseif ($shopId) {
-            $query->where('shop_id', $shopId);
-        }
+        $query = $this->owedSales($shopIds->all(), $activeShopId ?: $shopId)->with(['shop', 'customer', 'user']);
+        $invoiceQuery = $this->owedInvoices($shopIds->all(), $activeShopId ?: $shopId)->with(['shop', 'customer']);
 
         // Recherche client / ticket
         if ($search) {
             $query->where(function ($q) use ($search) {
                 $q->whereContains('ticket_number', $search)
+                  ->orWhereHas('customer', fn($c) => $c->whereContains('name', $search)
+                      ->orWhereContains('phone', $search));
+            });
+            $invoiceQuery->where(function ($q) use ($search) {
+                $q->whereContains('invoice_number', $search)
                   ->orWhereHas('customer', fn($c) => $c->whereContains('name', $search)
                       ->orWhereContains('phone', $search));
             });
@@ -64,19 +57,17 @@ class CreditController extends Controller
         if ($status === 'overdue') {
             $query->where('credit_due_date', '<', $todayDate)
                   ->whereNotNull('credit_due_date');
+            $invoiceQuery->overdue();
         } elseif ($status === 'due_soon') {
             $query->whereBetween('credit_due_date', [$todayDate, $soonDate]);
+            $invoiceQuery->whereBetween('due_date', [$todayDate, $soonDate]);
         } elseif ($status === 'no_date') {
             $query->whereNull('credit_due_date');
+            $invoiceQuery->whereNull('due_date');
         }
 
-        // Tri — syntaxe compatible MySQL et PostgreSQL
-        $isPostgres = DB::getDriverName() === 'pgsql';
-        $nullsLast       = $isPostgres ? 'credit_due_date ASC NULLS LAST'
-                                       : 'credit_due_date IS NULL, credit_due_date ASC';
-        $interval7daysSql = $isPostgres ? "CURRENT_DATE + INTERVAL '7 days'"
-                                        : 'DATE_ADD(CURDATE(), INTERVAL 7 DAY)';
-        $todaySql         = $isPostgres ? 'CURRENT_DATE' : 'CURDATE()';
+        // Tri — dates passées en paramètres et « IS NULL » en tête : valable sur toutes les bases.
+        $nullsLast = 'credit_due_date IS NULL, credit_due_date ASC';
 
         match ($sort) {
             'amount_desc'   => $query->orderBy('remaining_amount', 'desc'),
@@ -86,12 +77,12 @@ class CreditController extends Controller
             'oldest'        => $query->orderBy('sale_date', 'asc'),
             default         => $query->orderByRaw("
                     CASE
-                    WHEN credit_due_date IS NOT NULL AND credit_due_date < {$todaySql} THEN 0
-                    WHEN credit_due_date IS NOT NULL AND credit_due_date <= {$interval7daysSql} THEN 1
+                    WHEN credit_due_date IS NOT NULL AND credit_due_date < ? THEN 0
+                    WHEN credit_due_date IS NOT NULL AND credit_due_date <= ? THEN 1
                     WHEN credit_due_date IS NOT NULL THEN 2
                     ELSE 3
                 END, {$nullsLast}
-            "),
+            ", [$todayDate->toDateString(), $soonDate->toDateString()]),
         };
 
         $credits = $query->paginate(25)->withQueryString()->through(fn($sale) => [
@@ -126,36 +117,47 @@ class CreditController extends Controller
         ]);
 
         // ── KPIs ────────────────────────────────────────────────────────────
-        $kpiBase = Sale::whereIn('shop_id', $shopIds)
-            ->whereIn('status', ['pending', 'completed'])
-            ->where('remaining_amount', '>', 0);
+        $kpiBase = $this->owedSales($shopIds->all(), $activeShopId);
+        $kpiInvoices = $this->owedInvoices($shopIds->all(), $activeShopId);
 
-        if ($activeShopId) $kpiBase->where('shop_id', $activeShopId);
-        if (in_array($user->role, ['cashier', 'caisse', 'employee'])) {
-            $kpiBase->where('user_id', $user->id);
-        }
+        $invoices = $invoiceQuery
+            ->select('invoices.*')->selectRaw(Receivables::INVOICE_OWED.' AS owed')
+            ->orderByRaw('COALESCE(invoices.due_date, invoices.invoice_date)')->orderBy('invoices.id')
+            ->paginate(25, ['*'], 'invoices_page')->withQueryString()->through(fn ($invoice) => [
+                'id' => $invoice->id,
+                'invoice_number' => $invoice->invoice_number,
+                'invoice_date' => $invoice->invoice_date->format('Y-m-d'),
+                'due_date' => $invoice->due_date?->format('Y-m-d'),
+                'customer' => ['name' => $invoice->customer->name, 'phone' => $invoice->customer->phone],
+                'shop' => $invoice->shop->name,
+                'total' => (float) $invoice->total,
+                'remaining_amount' => round((float) $invoice->owed, 2),
+                'overdue' => $invoice->is_overdue,
+            ]);
 
         $kpis = [
-            'total_remaining'   => round((clone $kpiBase)->sum('remaining_amount')),
-            'total_count'       => (clone $kpiBase)->count(),
+            'total_remaining'   => round((clone $kpiBase)->sum('remaining_amount') + Receivables::invoicesOwed(clone $kpiInvoices), 2),
+            'total_count'       => (clone $kpiBase)->count() + (clone $kpiInvoices)->count(),
             'overdue_remaining' => round((clone $kpiBase)
                 ->where('credit_due_date', '<', $todayDate)
                 ->whereNotNull('credit_due_date')
-                ->sum('remaining_amount')),
+                ->sum('remaining_amount') + Receivables::invoicesOwed((clone $kpiInvoices)->overdue()), 2),
             'overdue_count'     => (clone $kpiBase)
                 ->where('credit_due_date', '<', $todayDate)
                 ->whereNotNull('credit_due_date')
-                ->count(),
+                ->count() + (clone $kpiInvoices)->overdue()->count(),
             'due_soon_count'    => (clone $kpiBase)
                 ->whereBetween('credit_due_date', [$todayDate, $soonDate])
-                ->count(),
+                ->count() + (clone $kpiInvoices)->whereBetween('due_date', [$todayDate, $soonDate])->count(),
             'no_date_count'     => (clone $kpiBase)
                 ->whereNull('credit_due_date')
-                ->count(),
+                ->count() + (clone $kpiInvoices)->whereNull('due_date')->count(),
         ];
 
         return Inertia::render('Sales/Credits', [
             'credits' => $credits,
+            'invoices' => $invoices,
+            'canViewInvoices' => $user->hasPermission('invoices', 'view'),
             'shops'   => $shops,
             'kpis'    => $kpis,
             'filters' => [
@@ -165,6 +167,26 @@ class CreditController extends Controller
                 'status'  => $status,
             ],
         ]);
+    }
+
+    /** Un caissier ne voit que ses propres ventes et factures, à l'écran comme dans l'export. */
+    private function owedSales(array $shopIds, int|string|null $shopId): Builder
+    {
+        return $this->restrict(Receivables::sales($shopIds), 'sales', $shopId);
+    }
+
+    private function owedInvoices(array $shopIds, int|string|null $shopId): Builder
+    {
+        return $this->restrict(Receivables::invoices($shopIds), 'invoices', $shopId);
+    }
+
+    private function restrict(Builder $query, string $table, int|string|null $shopId): Builder
+    {
+        $user = Auth::user();
+
+        return $query
+            ->when($shopId, fn ($q) => $q->where("{$table}.shop_id", $shopId))
+            ->when(in_array($user->role, ['cashier', 'caisse', 'employee'], true), fn ($q) => $q->where("{$table}.user_id", $user->id));
     }
 
     /**
@@ -279,26 +301,22 @@ class CreditController extends Controller
         $activeShopId = get_active_shop_id();
         $shopIds      = $user->accessibleShops()->pluck('id');
 
-        $credits = Sale::with(['shop', 'customer'])
-            ->whereIn('shop_id', $shopIds)
-            ->whereIn('status', ['pending', 'completed'])
-            ->where('remaining_amount', '>', 0)
-            ->when($activeShopId, fn($q) => $q->where('shop_id', $activeShopId))
-            ->orderByRaw(
-                DB::getDriverName() === 'pgsql'
-                    ? 'credit_due_date ASC NULLS LAST'
-                    : 'credit_due_date IS NULL, credit_due_date ASC'
-            )
+        $credits = $this->owedSales($shopIds->all(), $activeShopId)->with(['shop', 'customer'])
+            ->orderByRaw('credit_due_date IS NULL, credit_due_date ASC')
+            ->get();
+        $invoices = $this->owedInvoices($shopIds->all(), $activeShopId)->with(['shop', 'customer'])
+            ->select('invoices.*')->selectRaw(Receivables::INVOICE_OWED.' AS owed')
+            ->orderByRaw('COALESCE(invoices.due_date, invoices.invoice_date)')
             ->get();
 
         $filename = 'creances_' . now()->format('Ymd_His') . '.csv';
 
-        return response()->streamDownload(function () use ($credits) {
+        return response()->streamDownload(function () use ($credits, $invoices) {
             $handle = fopen('php://output', 'w');
             fputs($handle, "\xEF\xBB\xBF"); // BOM UTF-8 pour Excel
 
             fputcsv($handle, [
-                'Ticket', 'Date vente', 'Client', 'Téléphone', 'Boutique',
+                'Ticket / Facture', 'Date', 'Client', 'Téléphone', 'Boutique',
                 'Total', 'Payé', 'Reste à payer', 'Échéance', 'Statut', 'Notes'
             ], ';');
 
@@ -307,7 +325,7 @@ class CreditController extends Controller
                 $dueDate = $sale->credit_due_date ? Carbon::parse($sale->credit_due_date) : null;
                 $status = 'En cours';
                 if ($dueDate && $dueDate->lt($today)) {
-                    $status = 'En retard (' . $today->diffInDays($dueDate) . 'j)';
+                    $status = 'En retard (' . (int) $today->diffInDays($dueDate, true) . 'j)';
                 } elseif ($dueDate && $dueDate->lte($today->copy()->addDays(7))) {
                     $status = 'Échéance proche';
                 }
@@ -324,6 +342,23 @@ class CreditController extends Controller
                     $dueDate?->format('d/m/Y') ?? '',
                     $status,
                     $sale->notes ?? '',
+                ], ';');
+            }
+
+            foreach ($invoices as $invoice) {
+                fputcsv($handle, [
+                    $invoice->invoice_number,
+                    $invoice->invoice_date->format('d/m/Y'),
+                    $invoice->customer->name,
+                    $invoice->customer->phone ?? '',
+                    $invoice->shop->name,
+                    number_format($invoice->total, 0, ',', ' '),
+                    // Un avoir n'est pas un paiement, mais il réduit d'autant ce qui reste dû.
+                    number_format($invoice->total - $invoice->owed, 0, ',', ' '),
+                    number_format($invoice->owed, 0, ',', ' '),
+                    $invoice->due_date?->format('d/m/Y') ?? '',
+                    $invoice->is_overdue ? 'En retard' : 'En cours',
+                    $invoice->notes ?? '',
                 ], ';');
             }
 
