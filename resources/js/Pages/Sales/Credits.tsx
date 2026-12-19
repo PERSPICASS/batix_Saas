@@ -679,7 +679,7 @@ export default function Credits({ credits, invoices, canViewInvoices = false, sh
 
                 {/* ── Table ─────────────────────────────────────────── */}
                 {/* Masqué quand seules des factures sont dues : « Aucune créance » serait faux. */}
-                <div className={`rounded-2xl border border-slate-700/60 bg-slate-800/40 overflow-hidden ${safeCredits.data.length === 0 && invoices?.data.length ? 'hidden' : ''}`}>
+                {(safeCredits.data.length > 0 || !invoices?.data.length) && <div className="rounded-2xl border border-slate-700/60 bg-slate-800/40 overflow-hidden">
                     {safeCredits.data.length === 0 ? (
                         <div className="flex flex-col items-center justify-center py-16 text-slate-500">
                             <CreditCard className="mb-3 h-10 w-10 opacity-30" />
@@ -828,7 +828,7 @@ export default function Credits({ credits, invoices, canViewInvoices = false, sh
                             </table>
                         </div>
                     )}
-                </div>
+                </div>}
 
                 {/* ── Pagination ────────────────────────────────────── */}
                 {safeCredits.last_page > 1 && (

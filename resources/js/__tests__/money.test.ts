@@ -12,6 +12,12 @@ describe('formatMoney', () => {
         expect(formatMoney(-0.001, 'XOF')).toBe('0 FCFA');
         expect(formatMoney(NaN, 'XOF')).toBe('0 FCFA');
     });
+
+    it('accepte les décimaux que Laravel envoie en texte', () => {
+        // Régression : la liste des produits affichait « 0 FCFA » partout.
+        expect(plain(formatMoney('5950.00', 'XOF'))).toBe('5 950 FCFA');
+        expect(formatMoney(null, 'XOF')).toBe('0 FCFA');
+    });
 });
 
 describe('shopLabel', () => {

@@ -11,6 +11,8 @@ services:
     extra_hosts:
       - "host.docker.internal:host-gateway"
     environment:
+      # Prioritaire sur .env : une page d'erreur détaillée montre requêtes SQL et chemins.
+      - APP_DEBUG=false
       - TMPDIR=/tmp
       - INERTIA_SSR_ENABLED=true
       - INERTIA_SSR_URL=http://ssr:13714
@@ -35,6 +37,8 @@ services:
       - "host.docker.internal:host-gateway"
     command: sh -lc "node bootstrap/ssr/ssr.js"
     environment:
+      # Prioritaire sur .env : une page d'erreur détaillée montre requêtes SQL et chemins.
+      - APP_DEBUG=false
       - TMPDIR=/tmp
       # Sinon React charge son build de développement, nettement plus lent.
       - NODE_ENV=production
@@ -83,6 +87,8 @@ services:
     depends_on:
       - app
     environment:
+      # Prioritaire sur .env : une page d'erreur détaillée montre requêtes SQL et chemins.
+      - APP_DEBUG=false
       - TMPDIR=/tmp
     volumes:
       # Indispensable : sans ce montage, tout ce que le worker écrit (logs, fichiers
@@ -107,6 +113,8 @@ services:
     depends_on:
       - app
     environment:
+      # Prioritaire sur .env : une page d'erreur détaillée montre requêtes SQL et chemins.
+      - APP_DEBUG=false
       - TMPDIR=/tmp
     volumes:
       # CRITIQUE pour db:backup : c'est ce conteneur qui exécute la sauvegarde de 3h.

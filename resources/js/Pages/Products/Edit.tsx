@@ -1,3 +1,4 @@
+import { profitMargin } from '@/utils/margin';
 import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
@@ -102,14 +103,7 @@ export default function ProductsEdit({ product, shops, categories, subcategories
     }, [data.category_id, subcategories]);
 
     // Calcul de la marge bénéficiaire
-    const profitMargin = useMemo(() => {
-        const purchase = parseFloat(data.purchase_price) || 0;
-        const selling = parseFloat(data.selling_price) || 0;
-        if (purchase === 0) return { amount: selling, percentage: 100 };
-        const amount = selling - purchase;
-        const percentage = ((amount / purchase) * 100);
-        return { amount, percentage };
-    }, [data.purchase_price, data.selling_price]);
+    const margin = profitMargin(data.purchase_price, data.selling_price);
 
     // Preview de l'image
     const [imagePreview, setImagePreview] = useState<string | null>(null);
@@ -323,36 +317,36 @@ export default function ProductsEdit({ product, shops, categories, subcategories
                         </div>
 
                         {/* Indicateur de marge bénéficiaire */}
-                        <div className="md:col-span-2">
+                        {margin && <div className="md:col-span-2">
                             <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Marge bénéficiaire</label>
                             <div className={`mt-1 flex items-center gap-3 rounded-lg border px-4 py-3 ${
-                                profitMargin.percentage >= 20 
+                                margin.percentage >= 20 
                                     ? 'border-green-500/30 bg-green-500/10' 
-                                    : profitMargin.percentage >= 10 
+                                    : margin.percentage >= 10 
                                         ? 'border-amber-500/30 bg-amber-500/10'
                                         : 'border-red-500/30 bg-red-500/10'
                             }`}>
-                                {profitMargin.percentage >= 20 ? (
+                                {margin.percentage >= 20 ? (
                                     <TrendingUp className="size-5 text-green-400" />
                                 ) : (
-                                    <AlertTriangle className={`size-5 ${profitMargin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'}`} />
+                                    <AlertTriangle className={`size-5 ${margin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'}`} />
                                 )}
                                 <div className="flex-1">
                                     <p className={`font-medium ${
-                                        profitMargin.percentage >= 20 ? 'text-green-400' : profitMargin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'
+                                        margin.percentage >= 20 ? 'text-green-400' : margin.percentage >= 10 ? 'text-amber-400' : 'text-red-400'
                                     }`}>
-                                        {formatCurrency(profitMargin.amount)} ({profitMargin.percentage.toFixed(1)}%)
+                                        {formatCurrency(margin.amount)} ({margin.percentage.toFixed(1)}%)
                                     </p>
                                     <p className="text-xs text-slate-500 dark:text-slate-400">
-                                        {profitMargin.percentage >= 20 
+                                        {margin.percentage >= 20 
                                             ? 'Bonne marge' 
-                                            : profitMargin.percentage >= 10 
+                                            : margin.percentage >= 10 
                                                 ? 'Marge moyenne' 
                                                 : 'Marge faible - Vérifiez vos prix'}
                                     </p>
                                 </div>
                             </div>
-                        </div>
+                        </div>}
 
                         <div>
                             <label htmlFor="tax_rate" className="block text-sm font-medium text-slate-700 dark:text-slate-200">

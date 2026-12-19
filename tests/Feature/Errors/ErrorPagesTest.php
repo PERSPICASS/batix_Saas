@@ -82,4 +82,14 @@ class ErrorPagesTest extends TestCase
         // Un mot quelconque à la racine reste introuvable.
         $this->get('/nimporte-quoi')->assertNotFound();
     }
+
+    public function test_an_invalid_or_missing_record_is_not_found_in_the_users_language(): void
+    {
+        app()->setLocale('en');
+        $this->actingAs($this->owner);
+
+        foreach (['produits/abc', 'ventes/1e99', 'factures/99999999999999999999', 'devis/1.5', 'clients/999999'] as $path) {
+            $this->get("/{$this->owner->code_user}/{$path}")->assertNotFound()->assertSee('Page introuvable');
+        }
+    }
 }

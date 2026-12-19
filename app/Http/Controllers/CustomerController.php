@@ -10,6 +10,9 @@ use App\Support\CustomerFigures;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\Rule;
+use App\Models\Shop;
+use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -94,6 +97,8 @@ class CustomerController extends Controller
 
         // Vérifier que la boutique appartient à l'utilisateur
         $shop = Auth::user()->accessibleShopsQuery()->findOrFail($validated['shop_id']);
+        $this->validatePhone($validated['phone'] ?? null);
+        $this->refuseDuplicate($shop, $validated);
         
         $customer = $shop->customers()->create($validated);
 
@@ -176,6 +181,11 @@ class CustomerController extends Controller
 
         $validated['fne_template'] = $validated['fne_template'] ?? 'B2C';
 
+        // Seulement s'il change : une ancienne fiche au numéro mal saisi doit rester modifiable.
+        if (($validated['phone'] ?? null) !== $customer->phone) {
+            $this->validatePhone($validated['phone'] ?? null);
+        }
+
         $customer->update($validated);
 
         // Log activity
@@ -216,5 +226,33 @@ class CustomerController extends Controller
         ActivityLogger::deleted($customer, $customerName);
 
         return redirect()->route('customers.index', ['code_user' => request()->route('code_user')])->with('success', 'Client supprimé avec succès.');
+    }
+
+    private function validatePhone(?string $phone): void
+    {
+        if (filled($phone) && (! preg_match('/^[0-9+().\/\s-]+$/', $phone) || strlen(preg_replace('/\D/', '', $phone)) < 6)) {
+            throw ValidationException::withMessages(['phone' => 'Ce numéro de téléphone n\'est pas valide.']);
+        }
+    }
+
+    /** Deux fiches pour un même client, c'est une dette et un avoir coupés en deux. */
+    private function refuseDuplicate(Shop $shop, array $data): void
+    {
+        $email = Str::lower(trim($data['email'] ?? ''));
+        // Les 8 derniers chiffres : « +225 07 00 00 00 00 » et « 0700000000 » sont le même numéro.
+        $digits = fn (?string $phone) => substr(preg_replace('/\D/', '', (string) $phone), -8);
+        $phone = $digits($data['phone'] ?? null);
+
+        foreach ($shop->customers()->get(['id', 'name', 'email', 'phone']) as $existing) {
+            $field = match (true) {
+                $email !== '' && Str::lower(trim((string) $existing->email)) === $email => 'email',
+                $phone !== '' && $digits($existing->phone) === $phone => 'phone',
+                default => null,
+            };
+
+            if ($field) {
+                throw ValidationException::withMessages([$field => "Déjà utilisé par le client « {$existing->name} » de cette boutique."]);
+            }
+        }
     }
 }

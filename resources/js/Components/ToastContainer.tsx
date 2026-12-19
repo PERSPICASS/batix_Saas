@@ -41,8 +41,10 @@ export default function ToastContainer() {
     // Dépendance sur l'objet, pas sur le texte : le même refus deux fois de suite doit
     // s'afficher deux fois, et chaque réponse du serveur apporte un nouvel objet.
     useEffect(() => {
-        if (errors?.error) {
-            addToast('error', errors.error);
+        // `stock` : une émission refusée faute de marchandise, souvent hors de tout formulaire.
+        const message = errors?.error ?? errors?.stock;
+        if (message) {
+            addToast('error', message);
         }
     }, [errors]);
 

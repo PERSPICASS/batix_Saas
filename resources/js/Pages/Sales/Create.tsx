@@ -317,6 +317,11 @@ export default function SalesCreate({ shops, customers, products, categories = [
     const cap = preorder ? null : discountCap;
     const capLabel = cap === null ? '' : new Intl.NumberFormat(locale).format(cap);
     const floorOf = (list: number) => (cap === null ? 0 : Math.round(list * (1 - cap / 100) * 100) / 100 - 0.01);
+    // Le serveur refuse de vendre plus que le stock : le dire sur la ligne, pas au paiement.
+    const overStock = (item: CartItem): number | null => {
+        const tile = tiles.find((x) => x.id === item.product_id);
+        return tile && tile.track_stock !== false && item.quantity > Number(tile.stock_quantity) ? Number(tile.stock_quantity) : null;
+    };
     const lineOverCap = (item: CartItem) => cap !== null && item.list_price > 0 && item.unit_price < floorOf(item.list_price);
     const listTotal = cart.reduce((sum, i) => sum + i.list_price * i.quantity, 0);
     const overCap = cap !== null && (cart.some(lineOverCap) || (listTotal > 0 && totals.subtotal - totals.discount < floorOf(listTotal)));
@@ -1030,6 +1035,9 @@ export default function SalesCreate({ shops, customers, products, categories = [
                                                 )}
                                                 {cap !== null && <span className="text-slate-500">{t.cashRegister.capHint(capLabel)}</span>}
                                             </div>
+                                        )}
+                                        {overStock(item) !== null && (
+                                            <p className="text-xs font-medium text-rose-300">{t.cashRegister.overStock(formatQuantity(overStock(item)!, item.unit, locale))}</p>
                                         )}
                                         {item.list_price > 0 && item.unit_price < item.list_price && (
                                             <p className={`text-xs ${lineOverCap(item) ? 'text-rose-300' : 'text-amber-300'}`}>
