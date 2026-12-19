@@ -42,7 +42,7 @@ export default function ShowRecurringInvoice({ recurringInvoice }: { recurringIn
                                     ? 'bg-green-500/20 text-green-300'
                                     : 'bg-slate-500/20 text-slate-400'
                             }`}>
-                                {recurringInvoice.is_active ? t.recurringInvoices.status.active : t.recurringInvoices.status.inactive}
+                                {t.recurringInvoices.status[recurringInvoice.status as 'active' | 'inactive' | 'ended']}
                             </span>
                         </div>
 
@@ -61,7 +61,7 @@ export default function ShowRecurringInvoice({ recurringInvoice }: { recurringIn
                             </div>
                             <div>
                                 <p className="text-sm text-slate-500 dark:text-slate-400 mb-1">{t.recurringInvoices.form.nextInvoiceDate}</p>
-                                <p className="text-slate-900 dark:text-white font-medium">{new Date(recurringInvoice.next_invoice_date).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB')}</p>
+                                <p className="text-slate-900 dark:text-white font-medium">{recurringInvoice.is_active ? new Date(recurringInvoice.next_invoice_date).toLocaleDateString(locale === 'fr' ? 'fr-FR' : 'en-GB') : '—'}</p>
                             </div>
                             {recurringInvoice.end_date && (
                                 <div>

@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -72,7 +73,7 @@ export default function SuppliersCreate({ shops }: Props) {
                                         }`}>
                                             {data.shop_ids.includes(shop.id) && <Check className="h-3 w-3 text-slate-900" />}
                                         </div>
-                                        {shop.name}
+                                        {shopLabel(shop, shops)}
                                     </button>
                                 ))}
                             </div>

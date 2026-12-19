@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/money';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Pencil, Plus, Trash2, Eye, Search, ShoppingCart, Package, Calendar, DollarSign } from 'lucide-react';
@@ -39,12 +40,13 @@ interface SupplierOption { id: number; name: string }
 interface Props {
     code_user: string;
     purchases: PaginatedPurchases;
+    stats: { total: number; draft: number; pending: number; received: number; total_value: number };
     suppliers: SupplierOption[];
     currency: string;
     filters: { search?: string; status?: string; supplier_id?: string };
 }
 
-export default function PurchasesIndex({ code_user, purchases, suppliers, currency, filters }: Props) {
+export default function PurchasesIndex({ code_user, purchases, stats, suppliers, currency, filters }: Props) {
     const route = useRoute();
     const { t, locale } = useLocale();
     const [search, setSearch] = useState(filters.search || '');
@@ -97,8 +99,7 @@ export default function PurchasesIndex({ code_user, purchases, suppliers, curren
             day: '2-digit', month: '2-digit', year: 'numeric',
         });
 
-    const formatCurrencyVal = (amount: string, curr: string) =>
-        new Intl.NumberFormat(locale === 'fr' ? 'fr-FR' : 'en-GB', { style: 'currency', currency: curr }).format(parseFloat(amount));
+    const formatCurrencyVal = (amount: string, curr: string) => formatMoney(parseFloat(amount), curr);
 
     const columns = [
         {
@@ -184,13 +185,6 @@ export default function PurchasesIndex({ code_user, purchases, suppliers, curren
         },
     ];
 
-    const pendingCount = purchases.data.filter(p => p.status === 'confirmed' || p.status === 'partial').length;
-    const receivedCount = purchases.data.filter(p => p.status === 'received').length;
-    const totalValue = purchases.data
-        .filter(p => p.status !== 'cancelled')
-        .reduce((sum, p) => sum + parseFloat(p.total), 0)
-        .toString();
-
     return (
         <AuthenticatedLayout>
             <Head title={t.purchases.titleLong} />
@@ -267,13 +261,22 @@ export default function PurchasesIndex({ code_user, purchases, suppliers, curren
                     </div>
                 </form>
 
-                <div className="grid gap-4 md:grid-cols-4">
+                <div className="grid gap-4 md:grid-cols-5">
                     <div className="rounded-xl bg-gray-100 p-4 dark:bg-slate-800/50">
                         <div className="flex items-center gap-3">
                             <div className="rounded-lg bg-blue-500/10 p-3"><ShoppingCart className="size-6 text-blue-400" /></div>
                             <div>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{purchases.total}</div>
+                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{stats.total}</div>
                                 <div className="text-sm text-slate-500 dark:text-slate-400">{t.purchases.stats.total}</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="rounded-xl bg-gray-100 p-4 dark:bg-slate-800/50">
+                        <div className="flex items-center gap-3">
+                            <div className="rounded-lg bg-slate-500/10 p-3"><Pencil className="size-6 text-slate-400" /></div>
+                            <div>
+                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{stats.draft}</div>
+                                <div className="text-sm text-slate-500 dark:text-slate-400">{t.purchases.stats.draft}</div>
                             </div>
                         </div>
                     </div>
@@ -281,7 +284,7 @@ export default function PurchasesIndex({ code_user, purchases, suppliers, curren
                         <div className="flex items-center gap-3">
                             <div className="rounded-lg bg-yellow-500/10 p-3"><Package className="size-6 text-yellow-400" /></div>
                             <div>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{pendingCount}</div>
+                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{stats.pending}</div>
                                 <div className="text-sm text-slate-500 dark:text-slate-400">{t.purchases.stats.pending}</div>
                             </div>
                         </div>
@@ -290,7 +293,7 @@ export default function PurchasesIndex({ code_user, purchases, suppliers, curren
                         <div className="flex items-center gap-3">
                             <div className="rounded-lg bg-green-500/10 p-3"><Package className="size-6 text-green-400" /></div>
                             <div>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{receivedCount}</div>
+                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{stats.received}</div>
                                 <div className="text-sm text-slate-500 dark:text-slate-400">{t.purchases.stats.received}</div>
                             </div>
                         </div>
@@ -299,7 +302,7 @@ export default function PurchasesIndex({ code_user, purchases, suppliers, curren
                         <div className="flex items-center gap-3">
                             <div className="rounded-lg bg-amber-500/10 p-3"><DollarSign className="size-6 text-amber-400" /></div>
                             <div>
-                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{formatCurrencyVal(totalValue, currency)}</div>
+                                <div className="text-2xl font-bold text-slate-900 dark:text-white">{formatMoney(stats.total_value, currency)}</div>
                                 <div className="text-sm text-slate-500 dark:text-slate-400">{t.purchases.stats.totalValue}</div>
                             </div>
                         </div>

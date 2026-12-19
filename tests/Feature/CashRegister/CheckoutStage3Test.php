@@ -111,7 +111,7 @@ class CheckoutStage3Test extends TestCase
         $this->assertStringContainsString('size: 58mm auto', $html);
         $this->assertStringContainsString('Wave', $html);
         // Les espèces telles que remises (6 000 nettes + 1 000 rendus), pas la ligne nette.
-        $this->assertStringContainsString('7 000,00', $html);
+        $this->assertStringContainsString('7 000', $html);
     }
 
     public function test_the_receipt_of_another_account_is_not_reachable(): void

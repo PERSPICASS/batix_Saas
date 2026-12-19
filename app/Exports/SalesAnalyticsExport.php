@@ -48,9 +48,9 @@ class SalesAnalyticsExport implements WithMultipleSheets
                     . ' (du ' . $this->start->format('d/m/Y') . ' au ' . $this->end->format('d/m/Y') . ')', '', ''],
                 ['Devise', $currency, '', ''],
                 [''],
-                ["Chiffre d'affaires", $kpis['revenue']['value'], $kpis['revenue']['previousValue'], $kpis['revenue']['growth']],
-                ['Nombre de ventes', $kpis['salesCount']['value'], $kpis['salesCount']['previousValue'], $kpis['salesCount']['growth']],
-                ['Panier moyen', $kpis['avgBasket']['value'], $kpis['avgBasket']['previousValue'], $kpis['avgBasket']['growth']],
+                ["Chiffre d'affaires", $kpis['revenue']['value'], $kpis['revenue']['previousValue'], $kpis['revenue']['growth'] ?? '—'],
+                ['Ventes et factures', $kpis['salesCount']['value'], $kpis['salesCount']['previousValue'], $kpis['salesCount']['growth'] ?? '—'],
+                ['Panier moyen', $kpis['avgBasket']['value'], $kpis['avgBasket']['previousValue'], $kpis['avgBasket']['growth'] ?? '—'],
                 ['Marge brute', $kpis['marginRate']['margin'], '', ''],
                 ['Taux de marge (%)', $kpis['marginRate']['value'], '', ''],
                 ['Nouveaux clients', $kpis['newCustomers']['value'], '', ''],
@@ -100,7 +100,7 @@ class SalesAnalyticsExport implements WithMultipleSheets
                 [''],
                 ['Total', $comparison['totals']['revenue']['v1'], $comparison['totals']['revenue']['v2'],
                     $comparison['totals']['sales']['v1'], $comparison['totals']['sales']['v2']],
-                ['Évolution (%)', $comparison['totals']['revenue']['growth'], '', $comparison['totals']['sales']['growth'], ''],
+                ['Évolution (%)', $comparison['totals']['revenue']['growth'] ?? '—', '', $comparison['totals']['sales']['growth'] ?? '—', ''],
             ]),
         ];
     }

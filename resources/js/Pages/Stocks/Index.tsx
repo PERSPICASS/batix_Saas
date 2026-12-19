@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Plus, Trash2, X } from 'lucide-react';
@@ -229,7 +230,7 @@ export default function StocksIndex({ movements, shops, product, filters }: Prop
                             <option value="">{t.stocks.filters.allShops}</option>
                             {shops.map((shop) => (
                                 <option key={shop.id} value={shop.id}>
-                                    {shop.name}
+                                    {shopLabel(shop, shops)}
                                 </option>
                             ))}
                         </select>

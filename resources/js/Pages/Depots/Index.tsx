@@ -1,3 +1,4 @@
+import { formatQuantity } from '@/utils/quantity';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link } from '@inertiajs/react';
 import { Plus, Search, Warehouse, Package, AlertTriangle, Pencil, Eye } from 'lucide-react';
@@ -150,7 +151,7 @@ export default function Index({ depots, filters, canCreateDepot = true, remainin
                                             <AlertTriangle className="size-3.5" />
                                             {t.depots.card.unitsInStock}
                                         </div>
-                                        <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{depot.total_stock}</p>
+                                        <p className="mt-1 text-lg font-bold text-slate-900 dark:text-white">{formatQuantity(depot.total_stock)}</p>
                                     </div>
                                 </div>
 

@@ -1,3 +1,4 @@
+import { isInCoteDIvoire } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { PageProps } from '@/types';
@@ -177,7 +178,7 @@ export default function Index({ shops, canCreateShop, remainingShops }: ShopsPag
                                         <div className="flex items-center gap-3 border-t border-white/10 pt-3">
                                             {shop.tax_id && (
                                                 <div className="text-xs">
-                                                    <span className="text-slate-500 dark:text-slate-400">ICE: </span>
+                                                    <span className="text-slate-500 dark:text-slate-400">{isInCoteDIvoire(shop.country) ? 'NCC' : 'N° fiscal'} : </span>
                                                     <span className="font-mono text-slate-300">
                                                         {shop.tax_id.slice(0, 8)}...
                                                     </span>

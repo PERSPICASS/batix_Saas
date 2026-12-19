@@ -110,9 +110,9 @@ class InventoryExportTest extends TestCase
         $this->assertStringContainsString('-2,5 m', $html);
         $this->assertStringContainsString('+2', $html);
         // Manquants, excédents, net.
-        $this->assertStringContainsString('-2 500,00', $html);
-        $this->assertStringContainsString('+9 000,00', $html);
-        $this->assertStringContainsString('+6 500,00', $html);
+        $this->assertStringContainsString('-2 500', $html);
+        $this->assertStringContainsString('+9 000', $html);
+        $this->assertStringContainsString('+6 500', $html);
         $this->assertStringContainsString('2 / 3', $html);
         $this->assertStringContainsString("pas encore été appliqués", $html, 'Un brouillon le dit.');
     }

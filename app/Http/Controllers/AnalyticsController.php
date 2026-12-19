@@ -10,6 +10,7 @@ use App\Services\ShopReport;
 use App\Services\ShopsOverview;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Arr;
 use Inertia\Inertia;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -24,13 +25,9 @@ class AnalyticsController extends Controller
 
         $data = $this->analyticsData($request);
 
-        return Inertia::render('Analytics/Index', [
-            ...$data,
-            'shops' => $data['shops']->map(fn($shop) => [
-                'id' => $shop->id,
-                'name' => $shop->name,
-            ]),
-        ]);
+        // Sans `shops` : la page ne s'en sert pas, et elle écraserait la liste partagée du menu
+        // (« Aucune boutique » dans l'en-tête, « Mes boutiques » absente).
+        return Inertia::render('Analytics/Index', Arr::except($data, 'shops'));
     }
 
     /**
@@ -68,7 +65,8 @@ class AnalyticsController extends Controller
     {
         $user = $request->user();
 
-        $shops = Shop::where('user_id', $user->id)->get();
+        // Les boutiques accessibles, pas celles dont il est propriétaire : un co-gérant n'en a aucune.
+        $shops = $user->accessibleShopsQuery()->get();
         $shopIds = $shops->pluck('id');
         $activeShopId = session('active_shop_id');
 
@@ -94,7 +92,7 @@ class AnalyticsController extends Controller
         if ($activeShopId) {
             $activeShop = $shops->find($activeShopId);
             if ($activeShop) {
-                $currencySymbol = $this->getCurrencySymbol($activeShop->currency ?? 'XOF');
+                $currencySymbol = get_currency_symbol($activeShop->currency ?? 'XOF');
             }
         }
 
@@ -114,6 +112,8 @@ class AnalyticsController extends Controller
             'currencySymbol' => $currencySymbol,
             'shops' => $shops,
             'activeShopId' => $activeShopId,
+            // Première année proposée à la comparaison : rien n'existe avant.
+            'firstYear' => Carbon::parse($shops->min('created_at') ?? now())->year,
         ];
     }
     
@@ -394,33 +394,22 @@ class AnalyticsController extends Controller
     /** Toutes les boutiques du compte, même sans vente sur la période : c'est celle-là qu'il faut voir. */
     private function getShopPerformance($shopIds, array $dateRange): array
     {
-        $shops = Shop::whereIn('id', $this->ids($shopIds))->get(['id', 'name']);
+        $shops = Shop::whereIn('id', $this->ids($shopIds))->get(['id', 'name', 'city']);
         $figures = $this->overview()->figures($shops, $dateRange['start'], $dateRange['end'], withSnapshot: false);
 
         return $shops->map(fn ($shop) => [
             'id' => $shop->id,
             'name' => $shop->name,
+            'city' => $shop->city,
             'salesCount' => $figures[$shop->id]['count'],
             'revenue' => $figures[$shop->id]['revenue'],
         ])->sortByDesc('revenue')->values()->all();
     }
 
-    private function getCurrencySymbol(string $currency): string
+    /** null sans période de comparaison : partir de zéro n'est pas « +100 % ». */
+    private function calcGrowth(float $v1, float $v2): ?float
     {
-        return match($currency) {
-            'XOF', 'XAF' => 'FCFA',
-            'EUR' => '€',
-            'USD' => '$',
-            'GBP' => '£',
-            'MAD' => 'DH',
-            'TND' => 'DT',
-            default => $currency,
-        };
-    }
-
-    private function calcGrowth(float $v1, float $v2): float
-    {
-        return $v2 > 0 ? round((($v1 - $v2) / $v2) * 100, 1) : ($v1 > 0 ? 100.0 : 0.0);
+        return $v2 > 0 ? round((($v1 - $v2) / $v2) * 100, 1) : null;
     }
 
     private function getComparisonData($shopIds, string $mode, array $params): array

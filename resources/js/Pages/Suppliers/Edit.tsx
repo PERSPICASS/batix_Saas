@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler } from 'react';
@@ -106,7 +107,7 @@ export default function SuppliersEdit({ supplier, shops }: Props) {
                                                 <Check className="h-3 w-3 text-slate-900" />
                                             )}
                                         </div>
-                                        {shop.name}
+                                        {shopLabel(shop, shops)}
                                     </button>
                                 ))}
                             </div>

@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import Currency from '@/Components/Currency';
@@ -53,7 +54,7 @@ export default function CustomersEdit({ customer, shops, credit }: Props) {
                             className="w-full rounded-lg border border-gray-200 bg-gray-100 px-3 py-2 text-slate-500 cursor-not-allowed dark:border-white/10 dark:bg-slate-800/50 dark:text-slate-400"
                         >
                             {shops.map((shop) => (
-                                <option key={shop.id} value={shop.id}>{shop.name}</option>
+                                <option key={shop.id} value={shop.id}>{shopLabel(shop, shops)}</option>
                             ))}
                         </select>
                         <p className="text-xs text-slate-500 dark:text-slate-400">{t.categories.form.shopNoChange}</p>

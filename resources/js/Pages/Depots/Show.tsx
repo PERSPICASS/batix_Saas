@@ -1,3 +1,5 @@
+import { formatQuantity } from '@/utils/quantity';
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { showToast } from '@/utils/toast';
 import { Head, Link, router, useForm } from '@inertiajs/react';
@@ -372,7 +374,7 @@ export default function Show({ depot, products, recentTransfers, stats, otherDep
                             <Warehouse className="size-4" />
                             Unités en stock
                         </div>
-                        <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{stats.total_stock}</p>
+                        <p className="mt-2 text-3xl font-bold text-slate-900 dark:text-white">{formatQuantity(stats.total_stock)}</p>
                     </div>
                     <div className="rounded-2xl border border-slate-200 bg-white p-5 dark:border-white/10 dark:bg-slate-900">
                         <div className="flex items-center gap-2 text-sm text-amber-500">
@@ -761,7 +763,7 @@ export default function Show({ depot, products, recentTransfers, stats, otherDep
                                 >
                                     <option value="">-- Sélectionner une boutique --</option>
                                     {shops.map(s => (
-                                        <option key={s.id} value={s.id}>{s.name}</option>
+                                        <option key={s.id} value={s.id}>{shopLabel(s, shops)}</option>
                                     ))}
                                 </select>
                                 <InputError message={transferForm.errors.shop_id} />

@@ -153,7 +153,7 @@ class StockTransferController extends Controller
 
     private function shops()
     {
-        return Auth::user()->accessibleShopsQuery()->orderBy('name')->get(['shops.id', 'shops.name']);
+        return Auth::user()->accessibleShopsQuery()->orderBy('name')->get(['shops.id', 'shops.name', 'shops.city']);
     }
 
     /** Rééquilibrer suppose de voir toutes les boutiques : propriétaire ou co-gérant. */

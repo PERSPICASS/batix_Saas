@@ -1,3 +1,4 @@
+import { isInCoteDIvoire } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import Currency from '@/Components/Currency';
 import { Head, Link, router } from '@inertiajs/react';
@@ -18,6 +19,12 @@ interface Customer {
 interface Shop {
     id: number;
     name: string;
+    address: string | null;
+    postal_code: string | null;
+    city: string | null;
+    country: string | null;
+    phone: string | null;
+    tax_id: string | null;
     logo?: string;
 }
 
@@ -184,9 +191,9 @@ export default function InvoicesShow({ invoice, creditNotes, creditedTotal, netT
 
     return (
         <AuthenticatedLayout
-            header={<h1 className="text-xl font-semibold text-slate-900 dark:text-white">{t.invoices.form.editTitle} {invoice.invoice_number}</h1>}
+            header={<h1 className="text-xl font-semibold text-slate-900 dark:text-white">{t.invoices.showTitle} {invoice.invoice_number}</h1>}
         >
-            <Head title={`${t.invoices.form.editTitle} ${invoice.invoice_number}`} />
+            <Head title={`${t.invoices.showTitle} ${invoice.invoice_number}`} />
 
             <div className="space-y-4">
                 <div className="print:hidden space-y-4">
@@ -345,6 +352,15 @@ export default function InvoicesShow({ invoice, creditNotes, creditedTotal, netT
                             <div className="text-right">
                                 <p className="text-xs text-slate-500 dark:text-slate-400">Émise par</p>
                                 <p className="text-sm font-semibold text-slate-900 dark:text-white">{invoice.shop.name}</p>
+                                {/* Les mêmes mentions que le PDF (pdf/layouts/document). */}
+                                {[
+                                    invoice.shop.address,
+                                    [invoice.shop.postal_code, invoice.shop.city, invoice.shop.country].filter(Boolean).join(' '),
+                                    invoice.shop.phone && `${t.invoices.phone} ${invoice.shop.phone}`,
+                                    invoice.shop.tax_id && `${isInCoteDIvoire(invoice.shop.country) ? 'NCC' : t.invoices.taxId} : ${invoice.shop.tax_id}`,
+                                ].filter(Boolean).map((line) => (
+                                    <p key={line} className="text-xs text-slate-500 dark:text-slate-400">{line}</p>
+                                ))}
                             </div>
                         </div>
                     </div>

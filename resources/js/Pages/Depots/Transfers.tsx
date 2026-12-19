@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { useRoute } from '@/utils/route';
@@ -249,7 +250,7 @@ export default function Transfers({ depot, transfers, shops, depotProducts }: Pr
                                 >
                                     <option value="">-- Sélectionner une boutique --</option>
                                     {shops.map(s => (
-                                        <option key={s.id} value={s.id}>{s.name}</option>
+                                        <option key={s.id} value={s.id}>{shopLabel(s, shops)}</option>
                                     ))}
                                 </select>
                                 <InputError message={form.errors.shop_id} />

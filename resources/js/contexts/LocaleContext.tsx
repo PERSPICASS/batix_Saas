@@ -20,9 +20,10 @@ interface LocaleContextValue {
 
 const LocaleContext = createContext<LocaleContextValue | null>(null);
 
-export function LocaleProvider({ children }: { children: ReactNode }) {
+/** `serverLocale` : la langue du cookie, pour le rendu serveur où localStorage n'existe pas. */
+export function LocaleProvider({ children, serverLocale }: { children: ReactNode; serverLocale?: Locale }) {
     const [locale, setLocaleState] = useState<Locale>(() => {
-        if (typeof window === 'undefined') return DEFAULT_LOCALE;
+        if (typeof window === 'undefined') return serverLocale ?? DEFAULT_LOCALE;
         const stored = window.localStorage.getItem(STORAGE_KEY);
         return stored === 'fr' || stored === 'en' ? stored : DEFAULT_LOCALE;
     });

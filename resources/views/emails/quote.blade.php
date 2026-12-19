@@ -11,9 +11,9 @@
 
 | {{ __('mail.quote.description') }} | {{ __('mail.quote.amount') }} |
 |-----------|---------|
-| {{ __('mail.quote.subtotal') }} | {{ number_format($quote->subtotal, 2, ',', ' ') }} {{ $currencySymbol }} |
-| {{ __('mail.quote.tax') }} | {{ number_format($quote->tax_amount, 2, ',', ' ') }} {{ $currencySymbol }} |
-| **{{ __('mail.quote.total') }}** | **{{ number_format($quote->total, 2, ',', ' ') }} {{ $currencySymbol }}** |
+| {{ __('mail.quote.subtotal') }} | {{ format_amount($quote->subtotal) }} {{ $currencySymbol }} |
+| {{ __('mail.quote.tax') }} | {{ format_amount($quote->tax_amount) }} {{ $currencySymbol }} |
+| **{{ __('mail.quote.total') }}** | **{{ format_amount($quote->total) }} {{ $currencySymbol }}** |
 @endif
 
 ## {{ __('mail.quote.validity_title') }}

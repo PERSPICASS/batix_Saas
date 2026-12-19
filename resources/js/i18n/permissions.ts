@@ -5,6 +5,7 @@ export const permissions = {
         reset: 'Réinitialiser',
         resetTitle: 'Réinitialiser les permissions',
         resetConfirm: 'Rétablir les permissions de :name aux valeurs par défaut de son rôle ? Les réglages personnalisés seront perdus.',
+        fullAccessNote: "Le propriétaire et les co-gérants n'apparaissent pas ici : ils ont tous les droits sur le compte. Pour limiter un co-gérant, changez d'abord son rôle dans Utilisateurs.",
         noUserSelected: 'Aucun utilisateur sélectionné',
         columns: {
             module: 'Module',
@@ -23,6 +24,7 @@ export const permissions = {
         reset: 'Reset',
         resetTitle: 'Reset permissions',
         resetConfirm: "Restore :name's permissions to their role's defaults? Any custom settings will be lost.",
+        fullAccessNote: 'The owner and co-managers are not listed here: they have full access to the account. To restrict a co-manager, first change their role in Users.',
         noUserSelected: 'No user selected',
         columns: {
             module: 'Module',

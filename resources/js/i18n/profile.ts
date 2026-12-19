@@ -22,15 +22,6 @@ export const profile = {
                 cashier: 'Caissier',
                 staff: 'Personnel',
             },
-            modules: {
-                products: 'Produits',
-                customers: 'Clients',
-                invoices: 'Factures',
-                sales: 'Ventes',
-                stocks: 'Stocks',
-                inventory: 'Inventaires',
-                reports: 'Rapports',
-            },
             permissions: {
                 view: 'Voir',
                 create: 'Créer',
@@ -101,15 +92,6 @@ export const profile = {
                 billing_clerk: 'Billing clerk',
                 cashier: 'Cashier',
                 staff: 'Staff',
-            },
-            modules: {
-                products: 'Products',
-                customers: 'Customers',
-                invoices: 'Invoices',
-                sales: 'Sales',
-                stocks: 'Stocks',
-                inventory: 'Inventory',
-                reports: 'Reports',
             },
             permissions: {
                 view: 'View',

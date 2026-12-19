@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler, useState } from 'react';
@@ -157,7 +158,7 @@ export default function UsersCreate({ shops, currentUserRole, assignableRoles, r
                                         {t.common.form.selectShop}
                                     </option>
                                     {shops.map((shop) => (
-                                        <option key={shop.id} value={shop.id}>{shop.name}</option>
+                                        <option key={shop.id} value={shop.id}>{shopLabel(shop, shops)}</option>
                                     ))}
                                 </select>
                                 {!canPickShop && <p className="mt-1 text-xs text-slate-500">{t.common.form.shopAssignHint}</p>}

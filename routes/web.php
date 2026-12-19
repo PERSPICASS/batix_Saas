@@ -337,6 +337,11 @@ Route::prefix('{code_user}')
     ->middleware(['auth', 'verified:verification.code.show', \App\Http\Middleware\ValidateAccountAccess::class, \App\Http\Middleware\CheckTwoFactorAuthentication::class, \App\Http\Middleware\EnforceSubscriptionReadOnly::class])
     ->group(function () {
         
+    // « batixpro.com/CODE » tapé à la main. Contraint au format des codes : un mot quelconque
+    // à la racine doit rester une page introuvable.
+    Route::get('/', fn (string $code_user) => redirect()->route('dashboard', ['code_user' => $code_user]))
+        ->where('code_user', '[A-Z0-9]{10}');
+
     // Dashboard
     Route::get('/dashboard', [DashboardController::class, 'index'])->name('dashboard');
 

@@ -1,3 +1,4 @@
+import { formatMoney } from '@/utils/money';
 import { useLocale } from '@/contexts/LocaleContext';
 import { Head, router } from '@inertiajs/react';
 import { FormEvent, useEffect, useState } from 'react';
@@ -80,8 +81,7 @@ export default function CustomerDisplay({ code }: { code: string | null }) {
         return () => { document.removeEventListener('visibilitychange', onVisible); lock?.release().catch(() => undefined); };
     }, [code]);
 
-    const money = (n: number) =>
-        new Intl.NumberFormat(locale, { style: 'currency', currency: data?.currency || 'XOF', maximumFractionDigits: 2 }).format(n);
+    const money = (n: number) => formatMoney(n, data?.currency || 'XOF');
     const qty = (n: number) => new Intl.NumberFormat(locale, { maximumFractionDigits: 3 }).format(n);
 
     const submit = (e: FormEvent) => {

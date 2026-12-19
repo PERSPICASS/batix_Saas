@@ -225,7 +225,7 @@ class SettingsController extends Controller
         return [
             ['code' => 'USD', 'name' => 'Dollar Américain', 'symbol' => '$'],
             ['code' => 'EUR', 'name' => 'Euro', 'symbol' => '€'],
-            ['code' => 'XOF', 'name' => 'Franc CFA', 'symbol' => 'CFA'],
+            ['code' => 'XOF', 'name' => 'Franc CFA', 'symbol' => 'FCFA'],
         ];
     }
 }

@@ -52,7 +52,7 @@ class UserController extends Controller
     public function create(): Response
     {
         $user = auth()->user();
-        $shops = $user->accessibleShopsQuery()->select('id', 'name')->orderBy('name')->get();
+        $shops = $user->accessibleShopsQuery()->select('id', 'name', 'city', 'slug', 'is_active')->orderBy('name')->get();
 
         return Inertia::render('Users/Create', [
             'shops' => $shops,
@@ -143,7 +143,7 @@ class UserController extends Controller
             abort(403);
         }
 
-        $shops = $currentUser->accessibleShopsQuery()->select('id', 'name')->orderBy('name')->get();
+        $shops = $currentUser->accessibleShopsQuery()->select('id', 'name', 'city', 'slug', 'is_active')->orderBy('name')->get();
         $user->load('permissions');
 
         $user->setAttribute('invitation_pending', $user->isInvitationPending());

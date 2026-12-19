@@ -172,6 +172,12 @@ class Shop extends Model
         return in_array($letters, ['cotedivoire', 'ivorycoast', 'ci', 'civ'], true);
     }
 
+    /** Le nom du numéro fiscal sur les documents : le NCC en Côte d'Ivoire. */
+    public function taxIdLabel(): string
+    {
+        return __($this->isInCoteDIvoire() ? 'documents.ncc' : 'documents.tax_id');
+    }
+
     /**
      * La boutique fait certifier ses factures par la FNE.
      *

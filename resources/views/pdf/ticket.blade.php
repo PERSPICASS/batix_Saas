@@ -63,7 +63,7 @@
         <div class="muted">{{ __('documents.phone') }} {{ $shop->phone }}</div>
     @endif
     @if ($shop?->tax_id)
-        <div class="muted">{{ __('documents.tax_id') }} : {{ $shop->tax_id }}</div>
+        <div class="muted">{{ $shop->taxIdLabel() }} : {{ $shop->tax_id }}</div>
     @endif
 </div>
 
@@ -105,15 +105,15 @@
             </tr>
             <tr>
                 <td class="muted">
-                    {{ \App\Support\Unit::format($kept, $item->product?->unit) }} × {{ number_format($item->unit_price, 2, ',', ' ') }}
+                    {{ \App\Support\Unit::format($kept, $item->product?->unit) }} × {{ format_amount($item->unit_price) }}
                 </td>
-                <td class="right">{{ number_format($item->unit_price * $kept, 2, ',', ' ') }}</td>
+                <td class="right">{{ format_amount($item->unit_price * $kept) }}</td>
             </tr>
             @if ($item->list_price !== null && (float) $item->list_price > (float) $item->unit_price)
                 {{-- Remise par ligne : le prix facturé est déjà net, on montre le geste. --}}
                 <tr>
-                    <td class="muted">&nbsp;&nbsp;{{ __('documents.line_discount', ['price' => number_format($item->list_price, 2, ',', ' ')]) }}</td>
-                    <td class="right muted">-{{ number_format(((float) $item->list_price - (float) $item->unit_price) * $kept, 2, ',', ' ') }}</td>
+                    <td class="muted">&nbsp;&nbsp;{{ __('documents.line_discount', ['price' => format_amount($item->list_price)]) }}</td>
+                    <td class="right muted">-{{ format_amount(((float) $item->list_price - (float) $item->unit_price) * $kept) }}</td>
                 </tr>
             @endif
         @endif
@@ -126,7 +126,7 @@
         @foreach ($sale->items->filter(fn ($item) => $item->returns->isNotEmpty()) as $item)
             <tr>
                 <td class="muted">{{ $item->product_name }} × {{ \App\Support\Unit::format($item->returns->sum('quantity_returned'), $item->product?->unit) }}</td>
-                <td class="right">-{{ number_format($item->returns->sum('refund_amount'), 2, ',', ' ') }}</td>
+                <td class="right">-{{ format_amount($item->returns->sum('refund_amount')) }}</td>
             </tr>
         @endforeach
     </table>
@@ -137,23 +137,23 @@
 <table class="totals">
     <tr>
         <td>{{ __('documents.subtotal') }}</td>
-        <td class="right">{{ number_format($sale->subtotal, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+        <td class="right">{{ format_amount($sale->subtotal) }} {{ $currencySymbol }}</td>
     </tr>
     @if ($sale->tax_amount > 0)
         <tr>
             <td>{{ __('documents.tax') }}</td>
-            <td class="right">{{ number_format($sale->tax_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right">{{ format_amount($sale->tax_amount) }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     @if ($sale->discount_amount > 0)
         <tr>
             <td>{{ __('documents.discount') }}</td>
-            <td class="right">-{{ number_format($sale->discount_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right">-{{ format_amount($sale->discount_amount) }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     <tr class="grand">
         <td>{{ __('documents.total') }}</td>
-        <td class="right">{{ number_format($sale->total, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+        <td class="right">{{ format_amount($sale->total) }} {{ $currencySymbol }}</td>
     </tr>
 </table>
 
@@ -172,24 +172,24 @@
     @if ($sale->exchange_credit > 0)
         <tr>
             <td>{{ __('documents.exchange_credit') }}</td>
-            <td class="right">{{ number_format($sale->exchange_credit, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right">{{ format_amount($sale->exchange_credit) }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     @if ($sale->store_credit_used > 0)
         <tr>
             <td>{{ __('documents.store_credit_used') }}</td>
-            <td class="right">{{ number_format($sale->store_credit_used, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right">{{ format_amount($sale->store_credit_used) }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     @if ($sale->loyalty_amount > 0)
         <tr>
             <td>{{ __('documents.loyalty_used', ['points' => number_format($sale->loyalty_points_used, 0, ',', ' ')]) }}</td>
-            <td class="right">{{ number_format($sale->loyalty_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right">{{ format_amount($sale->loyalty_amount) }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     <tr>
         <td>{{ __('documents.amount_paid') }}</td>
-        <td class="right">{{ number_format($cashPaid, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+        <td class="right">{{ format_amount($cashPaid) }} {{ $currencySymbol }}</td>
     </tr>
     {{-- Le détail par moyen dès qu'il dit quelque chose de plus que « Payé » : plusieurs
          moyens, ou un opérateur mobile money. Les espèces y figurent telles que remises
@@ -200,27 +200,27 @@
             @php($shown = (float) $line->amount + ($line->method === 'cash' ? (float) $sale->change_amount : 0))
             <tr>
                 <td class="muted">&nbsp;&nbsp;{{ __('documents.payment_methods.' . $line->method) }}@if ($line->reference) · {{ $line->reference }}@endif</td>
-                <td class="right muted">{{ number_format($shown, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                <td class="right muted">{{ format_amount($shown) }} {{ $currencySymbol }}</td>
             </tr>
         @endforeach
     @endif
     @if ($sale->store_credit_kept > 0)
         <tr>
             <td class="bold">{{ __('documents.store_credit_kept') }}</td>
-            <td class="right bold">{{ number_format($sale->store_credit_kept, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right bold">{{ format_amount($sale->store_credit_kept) }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     @if ($sale->change_amount > 0)
         <tr>
             <td>{{ __('documents.change') }}</td>
-            <td class="right">{{ number_format($sale->change_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right">{{ format_amount($sale->change_amount) }} {{ $currencySymbol }}</td>
         </tr>
     @endif
     @if ($sale->remaining_amount > 0)
         {{-- Vente à crédit : le reste dû doit figurer sur le ticket que le client emporte. --}}
         <tr>
             <td class="bold">{{ __('documents.balance_due') }}</td>
-            <td class="right bold">{{ number_format($sale->remaining_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+            <td class="right bold">{{ format_amount($sale->remaining_amount) }} {{ $currencySymbol }}</td>
         </tr>
         @if ($sale->credit_due_date)
             <tr>

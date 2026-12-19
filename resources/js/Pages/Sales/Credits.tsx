@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import {
@@ -615,7 +616,7 @@ export default function Credits({ credits, invoices, canViewInvoices = false, sh
                             >
                                 <option value="">{t.credits.filters.allShops}</option>
                                 {safeShops.map((s) => (
-                                    <option key={s.id} value={s.id}>{s.name}</option>
+                                    <option key={s.id} value={s.id}>{shopLabel(s, safeShops)}</option>
                                 ))}
                             </select>
                         )}

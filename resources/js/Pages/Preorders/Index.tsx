@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { Plus, Search, Filter, Calendar, Package, User, AlertCircle } from 'lucide-react';
@@ -151,7 +152,7 @@ export default function Index({ preorders, shops, filters }: Props) {
                                 <option value="">{t.preorders.index.allShops}</option>
                                 {shops.map((shop) => (
                                     <option key={shop.id} value={shop.id}>
-                                        {shop.name}
+                                        {shopLabel(shop, shops)}
                                     </option>
                                 ))}
                             </select>

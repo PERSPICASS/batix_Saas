@@ -10,7 +10,7 @@
     $unit = fn ($item) => $item->product?->unit;
     $qty = fn ($value, $item) => $value === null ? '—' : \App\Support\Unit::format($value, $unit($item));
     $signed = fn ($value, $item) => $value === null ? '—' : ($value > 0 ? '+' : '') . \App\Support\Unit::format($value, $unit($item));
-    $money = fn ($amount) => number_format((float) $amount, 2, ',', ' ');
+    $money = fn ($amount) => format_amount((float) $amount);
     $signedMoney = fn ($amount) => ($amount > 0 ? '+' : '') . $money($amount);
 
     $values = $items->filter(fn ($item) => $item->counted_quantity !== null)->map(fn ($item) => $item->discrepancyValue());

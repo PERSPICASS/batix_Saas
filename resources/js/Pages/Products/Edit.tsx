@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm } from '@inertiajs/react';
 import { FormEventHandler, useMemo, useState } from 'react';
@@ -151,7 +152,7 @@ export default function ProductsEdit({ product, shops, categories, subcategories
                             >
                                 {shops.map((shop) => (
                                     <option key={shop.id} value={shop.id}>
-                                        {shop.name}
+                                        {shopLabel(shop, shops)}
                                     </option>
                                 ))}
                             </select>

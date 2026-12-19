@@ -25,25 +25,22 @@ if (!function_exists('format_currency')) {
      */
     function format_currency(float $amount, ?string $currency = null): string
     {
-        $shop = get_shop_settings();
-        $currencyCode = $currency ?? $shop?->currency ?? 'USD';
-        
-        $symbols = [
-            'USD' => '$',
-            'EUR' => '€',
-            'XOF' => 'CFA',
-        ];
+        $currencyCode = $currency ?? get_shop_settings()?->currency ?? 'USD';
 
-        $symbol = $symbols[$currencyCode] ?? $currencyCode;
-        $formattedAmount = number_format($amount, 2, ',', ' ');
+        return format_amount($amount) . ' ' . get_currency_symbol($currencyCode);
+    }
+}
 
-        // Pour XOF et CFA, le symbole va après le montant
-        if (in_array($currencyCode, ['XOF', 'CFA'])) {
-            return $formattedAmount . ' ' . $symbol;
-        }
+if (!function_exists('format_amount')) {
+    /**
+     * Un montant sans sa devise : « 24 350 », décimales seulement s'il y en a (« 24 350,50 »).
+     * Le pendant de formatAmount() dans resources/js/utils/money.ts.
+     */
+    function format_amount(float|int|string|null $amount): string
+    {
+        $value = round((float) $amount, 2) + 0.0;
 
-        // Pour USD et EUR, le symbole va avant
-        return $symbol . ' ' . $formattedAmount;
+        return number_format($value, fmod($value, 1.0) === 0.0 ? 0 : 2, ',', ' ');
     }
 }
 
@@ -76,13 +73,16 @@ if (!function_exists('get_currency_symbol')) {
      */
     function get_currency_symbol(?string $currency = null): string
     {
-        $shop = get_shop_settings();
-        $currencyCode = $currency ?? $shop?->currency ?? 'USD';
+        $currencyCode = $currency ?? get_shop_settings()?->currency ?? 'USD';
         
         $symbols = [
             'USD' => '$',
             'EUR' => '€',
-            'XOF' => 'CFA',
+            'XOF' => 'FCFA',
+            'XAF' => 'FCFA',
+            'GBP' => '£',
+            'MAD' => 'DH',
+            'TND' => 'DT',
         ];
 
         return $symbols[$currencyCode] ?? $currencyCode;

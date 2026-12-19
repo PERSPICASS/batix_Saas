@@ -118,7 +118,7 @@
                 <div class="muted">{{ $shop->email }}</div>
             @endif
             @if ($shop?->tax_id)
-                <div class="muted">{{ __('documents.tax_id') }} : {{ $shop->tax_id }}</div>
+                <div class="muted">{{ $shop->taxIdLabel() }} : {{ $shop->tax_id }}</div>
             @endif
         </td>
         <td class="right" style="width: 45%;">

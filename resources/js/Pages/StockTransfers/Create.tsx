@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, router } from '@inertiajs/react';
 import { FormEvent, useEffect, useRef, useState } from 'react';
@@ -92,14 +93,14 @@ export default function CreateStockTransfer({ shopChoices: shops, products, filt
                             <label className="text-sm text-slate-700 dark:text-slate-200">
                                 {m.from}
                                 <select value={filters.from_shop_id} onChange={(e) => changeFrom(Number(e.target.value))} className={field}>
-                                    {shops.map((shop) => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
+                                    {shops.map((shop) => <option key={shop.id} value={shop.id}>{shopLabel(shop, shops)}</option>)}
                                 </select>
                             </label>
                             <label className="text-sm text-slate-700 dark:text-slate-200">
                                 {m.to}
                                 <select value={toShopId} onChange={(e) => setToShopId(e.target.value ? Number(e.target.value) : '')} className={field}>
                                     <option value="">{m.chooseShop}</option>
-                                    {shops.filter((shop) => shop.id !== filters.from_shop_id).map((shop) => <option key={shop.id} value={shop.id}>{shop.name}</option>)}
+                                    {shops.filter((shop) => shop.id !== filters.from_shop_id).map((shop) => <option key={shop.id} value={shop.id}>{shopLabel(shop, shops)}</option>)}
                                 </select>
                             </label>
                         </section>

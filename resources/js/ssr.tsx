@@ -30,7 +30,7 @@ createServer((page: any) =>
             ),
         setup: ({ App, props }) => {
             return (
-                <LocaleProvider>
+                <LocaleProvider serverLocale={props.initialPage.props.uiLocale as 'fr' | 'en' | undefined}>
                     <App {...props} />
                 </LocaleProvider>
             );

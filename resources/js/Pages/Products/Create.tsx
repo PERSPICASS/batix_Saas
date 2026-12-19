@@ -1,3 +1,4 @@
+import { shopLabel } from '@/utils/shop';
 import AuthenticatedLayout from '@/Layouts/AuthenticatedLayout';
 import { Head, Link, useForm, usePage } from '@inertiajs/react';
 import { FormEventHandler, useState, useMemo } from 'react';
@@ -101,7 +102,8 @@ export default function ProductsCreate({ shops, categories, subcategories }: Pro
     const profitMargin = useMemo(() => {
         const purchase = parseFloat(data.purchase_price) || 0;
         const selling = parseFloat(data.selling_price) || 0;
-        if (purchase === 0) return { amount: selling, percentage: 100 };
+        // Sans les deux prix, il n'y a pas de marge à juger (« 100 % — Bonne marge » à vide).
+        if (purchase <= 0 || selling <= 0) return null;
         const amount = selling - purchase;
         const percentage = ((amount / purchase) * 100);
         return { amount, percentage };
@@ -134,7 +136,7 @@ export default function ProductsCreate({ shops, categories, subcategories }: Pro
             >
                 <div className="grid gap-4 md:grid-cols-2">
                     <label className="space-y-1 text-sm text-slate-700 dark:text-slate-200 md:col-span-2">
-                        <span>{t.common.form.shopField} *</span>
+                        <span>{t.common.form.shopField}</span>
                         <select
                             value={data.shop_id}
                             disabled
@@ -142,7 +144,7 @@ export default function ProductsCreate({ shops, categories, subcategories }: Pro
                         >
                             {shops.map((shop) => (
                                 <option key={shop.id} value={shop.id}>
-                                    {shop.name}
+                                    {shopLabel(shop, shops)}
                                 </option>
                             ))}
                         </select>
@@ -293,7 +295,7 @@ export default function ProductsCreate({ shops, categories, subcategories }: Pro
                     </label>
 
                     {/* Indicateur de marge bénéficiaire */}
-                    <div className="space-y-1 text-sm text-slate-700 dark:text-slate-200 md:col-span-2">
+                    {profitMargin && <div className="space-y-1 text-sm text-slate-700 dark:text-slate-200 md:col-span-2">
                         <span>{t.products.form.profitMargin}</span>
                         <div className={`flex items-center gap-3 rounded-lg border px-4 py-3 ${
                             profitMargin.percentage >= 20 
@@ -322,7 +324,7 @@ export default function ProductsCreate({ shops, categories, subcategories }: Pro
                                 </p>
                             </div>
                         </div>
-                    </div>
+                    </div>}
 
                     <label className="space-y-1 text-sm text-slate-700 dark:text-slate-200">
                         <span>Taux de TVA (%)</span>

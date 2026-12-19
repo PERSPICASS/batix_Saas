@@ -75,7 +75,7 @@
                     </td>
                     <td class="right">{{ \App\Support\Unit::format($item->quantity_ordered, $item->product?->unit) }}</td>
                     @if ($showUnitPrices)
-                        <td class="right">{{ number_format($item->unit_price, 2, ',', ' ') }}</td>
+                        <td class="right">{{ format_amount($item->unit_price) }}</td>
                     @endif
                     @if ($hasDiscount)
                         <td class="right">{{ rtrim(rtrim(number_format($item->discount_rate, 2, ',', ' '), '0'), ',') }} %</td>
@@ -84,7 +84,7 @@
                         <td class="right">{{ rtrim(rtrim(number_format($item->tax_rate, 2, ',', ' '), '0'), ',') }} %</td>
                     @endif
                     @if ($showAmounts)
-                        <td class="right">{{ number_format($item->subtotal - $item->discount_amount, 2, ',', ' ') }}</td>
+                        <td class="right">{{ format_amount($item->subtotal - $item->discount_amount) }}</td>
                     @endif
                 </tr>
             @endforeach
@@ -101,27 +101,27 @@
                 <table class="totals">
                     <tr>
                         <td>{{ __('documents.subtotal_excl') }}</td>
-                        <td class="right amount">{{ number_format($purchase->subtotal, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($purchase->subtotal) }} {{ $currencySymbol }}</td>
                     </tr>
                     @if ($purchase->discount_amount > 0)
                         <tr>
                             <td>{{ __('documents.discount') }}</td>
-                            <td class="right amount">-{{ number_format($purchase->discount_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                            <td class="right amount">-{{ format_amount($purchase->discount_amount) }} {{ $currencySymbol }}</td>
                         </tr>
                     @endif
                     <tr>
                         <td>{{ __('documents.tax') }}</td>
-                        <td class="right amount">{{ number_format($purchase->tax_amount, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($purchase->tax_amount) }} {{ $currencySymbol }}</td>
                     </tr>
                     @if ($purchase->shipping_cost > 0)
                         <tr>
                             <td>{{ __('documents.shipping') }}</td>
-                            <td class="right amount">{{ number_format($purchase->shipping_cost, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                            <td class="right amount">{{ format_amount($purchase->shipping_cost) }} {{ $currencySymbol }}</td>
                         </tr>
                     @endif
                     <tr class="grand">
                         <td>{{ __('documents.grand_total') }}</td>
-                        <td class="right amount">{{ number_format($purchase->total, 2, ',', ' ') }} {{ $currencySymbol }}</td>
+                        <td class="right amount">{{ format_amount($purchase->total) }} {{ $currencySymbol }}</td>
                     </tr>
                 </table>
             </td>
