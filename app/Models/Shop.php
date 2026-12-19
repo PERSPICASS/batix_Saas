@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class Shop extends Model
@@ -215,26 +216,56 @@ class Shop extends Model
     /**
      * Le stock de la boutique : nombre de produits, unités, valeur et alertes.
      *
-     * Une seule définition pour la fiche boutique et la vue « Mes boutiques » : seuls les
-     * produits parents comptent, et unités comme valeur couvrent comptoir ET dépôts, au
-     * coût du produit (voir Product::stockValue). La somme des dépôts est jointe en une
-     * fois : sans cela, chaque produit déclencherait sa propre requête.
-     *
      * @return array{products: int, stock_units: float, stock_value: float, low_stock: int}
      */
     public function stockStats(): array
     {
-        $products = $this->products()
-            ->whereNull('parent_id')
-            ->withSum('depotProducts', 'quantity')
-            ->get();
+        return self::stockStatsFor([$this->id])[$this->id];
+    }
 
-        return [
-            'products' => $products->count(),
-            'stock_units' => Unit::round($products->sum(fn ($product) => $product->totalStock())),
-            'stock_value' => round($products->sum(fn ($product) => $product->stockValue()), 2),
-            'low_stock' => $products->filter(fn ($product) => $product->isLowStock())->count(),
-        ];
+    /**
+     * La même chose pour plusieurs boutiques, en une requête.
+     *
+     * Une seule définition pour la fiche boutique et la vue « Mes boutiques » : seuls les
+     * produits parents comptent, et unités comme valeur couvrent comptoir ET dépôts, au coût
+     * du produit. C'est l'écriture SQL de Product::totalStock(), stockValue() et isLowStock(),
+     * arrondis compris : charger chaque produit pour les additionner prenait plusieurs secondes
+     * sur un gros catalogue. ShopStockStatsTest vérifie que les deux disent la même chose.
+     *
+     * @param  array<int, int>  $shopIds
+     * @return array<int, array{products: int, stock_units: float, stock_value: float, low_stock: int}>
+     */
+    public static function stockStatsFor(array $shopIds): array
+    {
+        $depotStock = DB::table('depot_products')
+            ->join('products', 'products.id', '=', 'depot_products.product_id')
+            ->whereIn('products.shop_id', $shopIds)
+            ->groupBy('depot_products.product_id')
+            ->selectRaw('depot_products.product_id, SUM(depot_products.quantity) AS quantity');
+
+        $units = 'ROUND(COALESCE(products.stock_quantity, 0) + COALESCE(depot_stock.quantity, 0), '.Unit::PRECISION.')';
+
+        $rows = DB::table('products')
+            ->leftJoinSub($depotStock, 'depot_stock', 'depot_stock.product_id', '=', 'products.id')
+            ->whereIn('products.shop_id', $shopIds)
+            ->whereNull('products.parent_id')
+            ->groupBy('products.shop_id')
+            ->selectRaw("products.shop_id, COUNT(*) AS products, SUM({$units}) AS stock_units,
+                SUM(ROUND({$units} * COALESCE(products.average_cost, products.purchase_price, 0), 2)) AS stock_value,
+                SUM(CASE WHEN products.track_stock AND products.stock_quantity <= products.min_stock_alert THEN 1 ELSE 0 END) AS low_stock")
+            ->get()->keyBy('shop_id');
+
+        $stats = [];
+        foreach ($shopIds as $id) {
+            $stats[$id] = [
+                'products' => (int) ($rows[$id]->products ?? 0),
+                'stock_units' => Unit::round((float) ($rows[$id]->stock_units ?? 0)),
+                'stock_value' => round((float) ($rows[$id]->stock_value ?? 0), 2),
+                'low_stock' => (int) ($rows[$id]->low_stock ?? 0),
+            ];
+        }
+
+        return $stats;
     }
 
     public function customers(): HasMany

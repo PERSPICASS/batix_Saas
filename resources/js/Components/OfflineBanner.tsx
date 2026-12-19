@@ -13,9 +13,10 @@ import { useLocale } from '@/contexts/LocaleContext';
 export default function OfflineBanner() {
     const { t } = useLocale();
 
-    // navigator.onLine n'existe pas pendant le rendu SSR.
+    // Seul `false` veut dire hors ligne : depuis Node 21, `navigator` existe au rendu serveur mais
+    // sans `onLine`. Le bandeau y était donc rendu sur toutes les pages, et React échouait (#418).
     const [online, setOnline] = useState(() =>
-        typeof navigator === 'undefined' ? true : navigator.onLine
+        typeof navigator === 'undefined' || navigator.onLine !== false
     );
     const [justRestored, setJustRestored] = useState(false);
 

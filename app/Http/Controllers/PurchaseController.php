@@ -99,8 +99,8 @@ class PurchaseController extends Controller
         $products = Product::where('shop_id', $activeShopId)
             ->where('is_active', true)
             ->whereNull('parent_id')
-            ->with(['category'])
-            ->get();
+            ->with('category:id,name')
+            ->get(['id', 'name', 'sku', 'purchase_price', 'category_id']);
 
         return Inertia::render('Purchases/Create', [
             'code_user' => $codeUser,
@@ -283,8 +283,8 @@ class PurchaseController extends Controller
         $products = Product::where('shop_id', $activeShopId)
             ->where('is_active', true)
             ->whereNull('parent_id')
-            ->with(['category'])
-            ->get();
+            ->with('category:id,name')
+            ->get(['id', 'name', 'sku', 'purchase_price', 'category_id']);
 
         return Inertia::render('Purchases/Edit', [
             'code_user' => $codeUser,

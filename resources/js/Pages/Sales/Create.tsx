@@ -333,7 +333,7 @@ export default function SalesCreate({ shops, customers, products, categories = [
     const selectedCustomer = customers.find((c) => c.id.toString() === data.customer_id) ?? null;
     const exchangeCredit = exchange?.credit ?? 0;
     const itemCount = cart.length;
-    const offline = typeof navigator !== 'undefined' && !navigator.onLine;
+    const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
 
     // Le catalogue local sert de filet : si la page se charge sans produits alors que le
     // réseau est absent, le vendeur travaille sur la dernière version connue.

@@ -88,6 +88,26 @@ class InvoiceController extends Controller
     }
 
     /**
+     * Les clients et les produits des formulaires, réduits à ce qu'ils affichent : les modèles
+     * entiers, avec leur boutique et leur catégorie répétées sur chaque ligne, faisaient une
+     * page de 18 Mo pour 6 000 produits.
+     *
+     * @param  array<int, int>  $shopIds
+     */
+    private function formChoices(array $shopIds): array
+    {
+        $columns = ['id', 'parent_id', 'shop_id', 'name', 'selling_price', 'tax_rate', 'has_variations'];
+
+        return [
+            Customer::whereIn('shop_id', $shopIds)->get(['id', 'shop_id', 'name']),
+            Product::whereIn('shop_id', $shopIds)
+                ->whereNull('parent_id')
+                ->with(['variations' => fn ($q) => $q->where('is_active', true)->orderBy('name')->select($columns)])
+                ->get($columns),
+        ];
+    }
+
+    /**
      * Show the form for creating a new resource.
      */
     public function create(): Response
@@ -95,14 +115,7 @@ class InvoiceController extends Controller
         $shops = Auth::user()->accessibleShops();
         $shopIds = $shops->pluck('id');
         
-        $customers = Customer::whereIn('shop_id', $shopIds)
-            ->with('shop')
-            ->get();
-        
-        $products = Product::whereIn('shop_id', $shopIds)
-            ->whereNull('parent_id')
-            ->with(['shop', 'category', 'variations' => fn($q) => $q->where('is_active', true)->orderBy('name')])
-            ->get();
+        [$customers, $products] = $this->formChoices($shopIds->all());
 
         return Inertia::render('Invoices/Create', [
             'shops' => $shops,
@@ -255,14 +268,7 @@ class InvoiceController extends Controller
         $shops = Auth::user()->accessibleShops();
         $shopIds = $shops->pluck('id');
         
-        $customers = Customer::whereIn('shop_id', $shopIds)
-            ->with('shop')
-            ->get();
-        
-        $products = Product::whereIn('shop_id', $shopIds)
-            ->whereNull('parent_id')
-            ->with(['shop', 'category', 'variations' => fn($q) => $q->where('is_active', true)->orderBy('name')])
-            ->get();
+        [$customers, $products] = $this->formChoices($shopIds->all());
         
         $invoice->load('items');
         
