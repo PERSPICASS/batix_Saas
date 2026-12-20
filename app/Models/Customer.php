@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -68,5 +69,30 @@ class Customer extends Model
     public function quotes(): HasMany
     {
         return $this->hasMany(Quote::class);
+    }
+
+    public function recurringInvoices(): HasMany
+    {
+        return $this->hasMany(RecurringInvoice::class);
+    }
+
+    public function preorders(): HasMany
+    {
+        return $this->hasMany(Preorder::class);
+    }
+
+    /**
+     * Les clients qu'on ne supprime plus, seulement désactivables. Les factures suivent leur
+     * client en cascade : effacer la fiche effacerait des pièces comptables et leurs numéros,
+     * même pour une facture déjà supprimée (d'où withTrashed).
+     */
+    public function scopeWithHistory(Builder $query): Builder
+    {
+        return $query->where(fn (Builder $q) => $q
+            ->whereHas('invoices', fn ($invoices) => $invoices->withTrashed())
+            ->orWhereHas('quotes')
+            ->orWhereHas('sales')
+            ->orWhereHas('recurringInvoices')
+            ->orWhereHas('preorders'));
     }
 }

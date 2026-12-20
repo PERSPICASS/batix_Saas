@@ -22,6 +22,8 @@ interface Customer {
     amount_due: number;
     credit_balance: string | null;
     is_active: boolean;
+    /** Faux dès qu'il a des ventes, des documents ou un avoir : on le désactive alors. */
+    can_delete: boolean;
     shop: Shop;
 }
 
@@ -122,9 +124,11 @@ export default function CustomersIndex({ customers }: Props) {
                                     >
                                         <Pencil className="size-3.5" /> {t.customers.actions.edit}
                                     </Link>
-                                    <TableActionButton variant="danger" onClick={() => setToDelete(customer)}>
-                                        <Trash2 className="size-3.5" /> {t.customers.actions.delete}
-                                    </TableActionButton>
+                                    {customer.can_delete && (
+                                        <TableActionButton variant="danger" onClick={() => setToDelete(customer)}>
+                                            <Trash2 className="size-3.5" /> {t.customers.actions.delete}
+                                        </TableActionButton>
+                                    )}
                                 </TableActions>
                             ),
                         },
