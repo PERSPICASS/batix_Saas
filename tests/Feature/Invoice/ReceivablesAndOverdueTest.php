@@ -225,6 +225,24 @@ class ReceivablesAndOverdueTest extends TestCase
         $this->assertModelMissing($unused);
     }
 
+    public function test_the_list_offers_deletion_only_where_it_would_be_accepted(): void
+    {
+        $this->invoice();
+        $unused = Customer::factory()->create(['shop_id' => $this->shop->id]);
+        // Une facture supprimée garde son numéro : le client reste lié à une pièce comptable.
+        $trashed = Customer::factory()->create(['shop_id' => $this->shop->id]);
+        $this->invoice(['status' => 'draft'], customer: $trashed)->delete();
+        $credited = Customer::factory()->create(['shop_id' => $this->shop->id]);
+        $credited->credits()->create(['shop_id' => $this->shop->id, 'user_id' => $this->owner->id, 'amount' => 500, 'type' => 'adjustment']);
+
+        $offered = collect($this->props('clients')['customers']['data'])->pluck('can_delete', 'id');
+
+        $this->assertFalse($offered[$this->customer->id]);
+        $this->assertFalse($offered[$trashed->id]);
+        $this->assertFalse($offered[$credited->id]);
+        $this->assertTrue($offered[$unused->id]);
+    }
+
     public function test_an_invoice_is_never_issued_without_its_stock(): void
     {
         // Contre-test du 19/12 : 10 vendus pour 5 en stock, facture « Envoyée » et stock intact.

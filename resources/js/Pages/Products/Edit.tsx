@@ -301,7 +301,7 @@ export default function ProductsEdit({ product, shops, categories, subcategories
 
                         <div>
                             <label htmlFor="selling_price" className="block text-sm font-medium text-slate-700 dark:text-slate-200">
-                                {t.products.form.sellingPrice}
+                                {t.products.form.sellingPrice} *
                             </label>
                             <input
                                 type="number"
@@ -318,7 +318,7 @@ export default function ProductsEdit({ product, shops, categories, subcategories
 
                         {/* Indicateur de marge bénéficiaire */}
                         {margin && <div className="md:col-span-2">
-                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">Marge bénéficiaire</label>
+                            <label className="block text-sm font-medium text-slate-700 dark:text-slate-200">{t.products.form.profitMargin}</label>
                             <div className={`mt-1 flex items-center gap-3 rounded-lg border px-4 py-3 ${
                                 margin.percentage >= 20 
                                     ? 'border-green-500/30 bg-green-500/10' 
@@ -339,10 +339,10 @@ export default function ProductsEdit({ product, shops, categories, subcategories
                                     </p>
                                     <p className="text-xs text-slate-500 dark:text-slate-400">
                                         {margin.percentage >= 20 
-                                            ? 'Bonne marge' 
+                                            ? t.products.form.goodMargin 
                                             : margin.percentage >= 10 
-                                                ? 'Marge moyenne' 
-                                                : 'Marge faible - Vérifiez vos prix'}
+                                                ? t.products.form.averageMargin 
+                                                : t.products.form.lowMargin}
                                     </p>
                                 </div>
                             </div>
